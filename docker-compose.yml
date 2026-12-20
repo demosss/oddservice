@@ -1,0 +1,105 @@
+x-backend-environment: &backend-environment
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-oep}:${POSTGRES_PASSWORD:-oep_password}@db:5432/${POSTGRES_DB:-oep}
+  FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8001}
+  SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-oep_session}
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+  SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+  LLM_ENDPOINT: ${LLM_ENDPOINT:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+  LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
+  LLM_CHUNK_CHARS: ${LLM_CHUNK_CHARS:-12000}
+  LLM_CHUNK_OVERLAP: ${LLM_CHUNK_OVERLAP:-500}
+  LLM_MAX_CHUNKS: ${LLM_MAX_CHUNKS:-40}
+  DOCUMENT_STORAGE_DIR: /app/data/uploads/documents
+  DOCUMENT_MAX_SIZE_MB: ${DOCUMENT_MAX_SIZE_MB:-50}
+  CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-oep}:${RABBITMQ_PASSWORD:-oep_password}@rabbitmq:5672//
+  CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oep_password}
+      POSTGRES_DB: ${POSTGRES_DB:-oep}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oep} -d ${POSTGRES_DB:-oep}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-oep}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-oep_password}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment: *backend-environment
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - backend_data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    entrypoint: ["celery", "-A", "app.core.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment: *backend-environment
+    volumes:
+      - backend_data:/app/data
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8001}:80"
+
+volumes:
+  pgdata:
+  backend_data:
+  rabbitmq_data:
