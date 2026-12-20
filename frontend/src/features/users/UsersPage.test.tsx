@@ -164,4 +164,63 @@ describe('UsersPage', () => {
     expect(screen.queryByRole('button', { name: 'Добавить пользователя' })).not.toBeInTheDocument()
     expect(apiMocks.get).not.toHaveBeenCalled()
   })
+
+  it('редактирует имя и фамилию пользователя', async () => {
+    const user = userEvent.setup()
+    apiMocks.patch.mockResolvedValue({ ...regularUser, full_name: 'Пётр Петров' })
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Изменить Иван Иванов' }))
+    const nameInput = screen.getByLabelText(/Имя и фамилия/)
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Пётр Петров')
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+    await waitFor(() =>
+      expect(apiMocks.patch).toHaveBeenCalledWith('/users/2', { full_name: 'Пётр Петров' }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Редактирование пользователя' }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  it('деактивирует и активирует пользователя', async () => {
+    const user = userEvent.setup()
+    let active = true
+    apiMocks.get.mockImplementation(() =>
+      Promise.resolve([adminUser, { ...regularUser, is_active: active }]),
+    )
+    apiMocks.patch.mockImplementation((_path, body) => {
+      active = body.is_active
+      return Promise.resolve({ ...regularUser, is_active: active })
+    })
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Деактивировать Иван Иванов' }))
+    await waitFor(() =>
+      expect(apiMocks.patch).toHaveBeenCalledWith('/users/2', { is_active: false }),
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Активировать Иван Иванов' }))
+    await waitFor(() =>
+      expect(apiMocks.patch).toHaveBeenCalledWith('/users/2', { is_active: true }),
+    )
+  })
+
+  it('удаляет пользователя после подтверждения', async () => {
+    const user = userEvent.setup()
+    apiMocks.delete.mockResolvedValue(undefined)
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Удалить Иван Иванов' }))
+    expect(screen.getByRole('heading', { name: 'Удалить пользователя?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Удалить' }))
+
+    await waitFor(() => expect(apiMocks.delete).toHaveBeenCalledWith('/users/2'))
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Удалить пользователя?' })).not.toBeInTheDocument(),
+    )
+  })
 })

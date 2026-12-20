@@ -26,6 +26,18 @@ class UserCreateIn(BaseModel):
         return _strip_full_name(value)
 
 
+class UserUpdateIn(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    is_active: bool | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def strip_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            raise ValueError("Имя пользователя не может быть пустым")
+        return _strip_full_name(value)
+
+
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)

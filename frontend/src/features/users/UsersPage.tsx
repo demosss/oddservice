@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Plus, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Loader2, Pencil, Plus, Trash2, UserCheck, UserPlus, UserX, Users } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable'
 import { FormField } from '@/components/common/FormField'
 import { EmptyState } from '@/components/layout/EmptyState'
@@ -29,6 +30,8 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { api, ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/utils'
 import type { User } from '@/types'
+
+import { EditUserDialog } from './EditUserDialog'
 
 const createSchema = z.object({
   full_name: z.string().trim().min(2, 'Укажите имя (не менее 2 символов)').max(255),
@@ -69,6 +72,8 @@ export function UsersPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
+  const [editing, setEditing] = useState<User | null>(null)
+  const [userToDelete, setUserToDelete] = useState<User | null>(null)
 
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -97,6 +102,31 @@ export function UsersPage() {
     },
   })
 
+  const statusMutation = useMutation({
+    mutationFn: (item: User) =>
+      api.patch<User>(`/users/${item.id}`, { is_active: !item.is_active }),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] })
+      toast.success(updated.is_active ? 'Пользователь активирован' : 'Пользователь деактивирован')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Не удалось изменить статус пользователя'))
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (userId: number) => api.delete(`/users/${userId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] })
+      setUserToDelete(null)
+      toast.success('Пользователь удалён')
+    },
+    onError: (error) => {
+      setUserToDelete(null)
+      toast.error(errorMessage(error, 'Не удалось удалить пользователя'))
+    },
+  })
+
   if (!user) return null
 
   const openCreate = () => {
@@ -107,6 +137,11 @@ export function UsersPage() {
 
   const onSubmit = (values: CreateValues) => {
     createMutation.mutate(values)
+  }
+
+  const handleDelete = async () => {
+    if (!userToDelete) return
+    await deleteMutation.mutateAsync(userToDelete.id).catch(() => undefined)
   }
 
   const columns: DataTableColumn<User>[] = [
@@ -133,10 +168,63 @@ export function UsersPage() {
       sortValue: (item) => roleLabel(item.global_role),
     },
     {
+      key: 'is_active',
+      header: 'Статус',
+      render: (item) => (
+        <Badge variant={item.is_active ? 'secondary' : 'muted'}>
+          {item.is_active ? 'Активен' : 'Отключён'}
+        </Badge>
+      ),
+      sortValue: (item) => (item.is_active ? 'Активен' : 'Отключён'),
+    },
+    {
       key: 'created_at',
       header: 'Создан',
       render: (item) => formatDateTime(item.created_at),
       sortValue: (item) => item.created_at,
+    },
+    {
+      key: 'actions',
+      header: 'Действия',
+      render: (item) => (
+        <div className="flex flex-wrap gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Изменить ${item.full_name}`}
+            onClick={() => setEditing(item)}
+          >
+            <Pencil className="h-4 w-4" />
+            Изменить
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`${item.is_active ? 'Деактивировать' : 'Активировать'} ${item.full_name}`}
+            disabled={statusMutation.isPending || (item.id === user.id && item.is_active)}
+            title={item.id === user.id && item.is_active ? 'Нельзя деактивировать свою учётную запись' : undefined}
+            onClick={() => statusMutation.mutate(item)}
+          >
+            {item.is_active ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+            {item.is_active ? 'Деактивировать' : 'Активировать'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            aria-label={`Удалить ${item.full_name}`}
+            disabled={item.id === user.id}
+            title={item.id === user.id ? 'Нельзя удалить свою учётную запись' : undefined}
+            onClick={() => setUserToDelete(item)}
+          >
+            <Trash2 className="h-4 w-4" />
+            Удалить
+          </Button>
+        </div>
+      ),
     },
   ]
 
@@ -210,7 +298,7 @@ export function UsersPage() {
                 searchPlaceholder="Поиск по имени или email"
                 searchValue={(item) => `${item.full_name} ${item.email}`}
                 initialSort={{ key: 'full_name', direction: 'asc' }}
-                minWidthClassName="min-w-[640px]"
+                minWidthClassName="min-w-[1080px]"
               />
             ) : null}
           </div>
@@ -268,6 +356,24 @@ export function UsersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <EditUserDialog user={editing} onOpenChange={(open) => !open && setEditing(null)} />
+
+      <ConfirmDialog
+        open={userToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setUserToDelete(null)
+        }}
+        title="Удалить пользователя?"
+        description={
+          userToDelete
+            ? `Учётная запись «${userToDelete.full_name}» (${userToDelete.email}) будет удалена без возможности восстановления.`
+            : undefined
+        }
+        confirmLabel="Удалить"
+        destructive
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }
