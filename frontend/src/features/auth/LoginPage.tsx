@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -52,12 +52,11 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Вход" description="Войдите, чтобы продолжить работу с проектами методики.">
+    <AuthLayout title="Вход" description="Войдите, чтобы продолжить работу">
       <Card>
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <CardHeader>
             <CardTitle className="text-lg">Учётная запись</CardTitle>
-            <CardDescription>Используйте email и временный пароль, полученные от администратора.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {formError ? (
@@ -97,9 +96,6 @@ export function LoginPage() {
           </CardFooter>
         </form>
       </Card>
-      <p className="text-center text-sm text-muted-foreground">
-        Учётная запись создаётся администратором.
-      </p>
     </AuthLayout>
   )
 }
