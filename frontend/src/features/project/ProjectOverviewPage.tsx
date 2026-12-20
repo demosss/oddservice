@@ -7,13 +7,10 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useProjectTerms } from '@/features/project/useProjectTerms'
 import { api } from '@/lib/api'
 import { STAGES } from '@/lib/stages'
-import { ROLE_LABELS, term } from '@/lib/terms'
+import { ROLE_LABELS } from '@/lib/terms'
 import type { StageFeedback, TransportProfile } from '@/types'
-
-const TERM_KEYS = ['trip', 'phase', 'vehicle', 'operator', 'control_center', 'mrc', 'emergency_state']
 
 export function ProjectOverviewPage() {
   const project = useProject()
@@ -23,7 +20,6 @@ export function ProjectOverviewPage() {
     staleTime: 5 * 60_000,
   })
   const profile = profilesQuery.data?.find((item) => item.id === project.transport_profile_id)
-  const terms = useProjectTerms(project.id)
   const openFeedbackQuery = useQuery({
     queryKey: ['feedback', project.id, 'open'],
     queryFn: () => api.get<StageFeedback[]>(`/projects/${project.id}/feedback?status=open`),
@@ -97,8 +93,8 @@ export function ProjectOverviewPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="space-y-6">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">Порядок реализации методики</CardTitle>
             <CardDescription>
@@ -127,38 +123,22 @@ export function ProjectOverviewPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Термины вида транспорта</CardTitle>
-              <CardDescription>Отображаются в интерфейсе проекта.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {TERM_KEYS.map((key) => (
-                <Badge key={key} variant="outline">
-                  {term(terms, key)}
-                </Badge>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Участники</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {project.members.map((member) => (
-                <div key={member.id} className="flex items-center justify-between gap-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{member.full_name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{member.email}</p>
-                  </div>
-                  <Badge variant="secondary">{ROLE_LABELS[member.role]}</Badge>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Участники</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {project.members.map((member) => (
+              <div key={member.id} className="flex items-center justify-between gap-2 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{member.full_name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{member.email}</p>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
+                <Badge variant="secondary">{ROLE_LABELS[member.role]}</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       </div>
     </div>
   )
