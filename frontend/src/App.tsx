@@ -5,7 +5,6 @@ import { ProjectLayout } from '@/components/layout/ProjectLayout'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { RegisterPage } from '@/features/auth/RegisterPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ClassificationPage } from '@/features/classification/ClassificationPage'
 import { ParameterEditorPage } from '@/features/classification/ParameterEditorPage'
@@ -16,6 +15,7 @@ import { StagePage } from '@/features/project/StagePage'
 import { NewProjectPage } from '@/features/projects/NewProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { TransportProfilesPage } from '@/features/transport-profiles/TransportProfilesPage'
+import { UsersPage } from '@/features/users/UsersPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,11 +32,11 @@ export function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
             <Route element={<RequireAuth />}>
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/new" element={<NewProjectPage />} />
               <Route path="/transport-profiles" element={<TransportProfilesPage />} />
+              <Route path="/users" element={<UsersPage />} />
               <Route path="/projects/:projectId" element={<ProjectLayout />}>
                 <Route index element={<ProjectOverviewPage />} />
                 <Route path="classification" element={<ClassificationPage />} />

@@ -8,7 +8,8 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.base import Base
-from app.db.session import engine
+from app.db.session import SessionLocal, engine
+from app.services.users import ensure_initial_admin
 
 
 def create_app() -> FastAPI:
@@ -17,6 +18,8 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         Base.metadata.create_all(bind=engine)
+        with SessionLocal() as db:
+            ensure_initial_admin(db)
         yield
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)

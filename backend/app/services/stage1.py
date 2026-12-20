@@ -354,18 +354,6 @@ def evaluate_stage1(
     problems_k1: list[str] = []
     if not layers:
         problems_k1.append("В классификации нет слоёв условий")
-    profile = classification.transport_profile or (
-        project.transport_profile if project is not None else None
-    )
-    profile_config = (profile.config or {}) if profile is not None else {}
-    profile_layer_codes = [
-        str(item.get("code"))
-        for item in (profile_config.get("layers") or [])
-        if isinstance(item, dict) and item.get("code")
-    ]
-    missing_layers = [code for code in profile_layer_codes if code not in layer_codes]
-    if missing_layers:
-        problems_k1.append(f"Не представлены слои профиля: {', '.join(missing_layers)}")
     bad_layer_parameters = [
         item.code
         for item in detail_parameters

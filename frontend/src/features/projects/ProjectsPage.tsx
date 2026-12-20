@@ -57,10 +57,7 @@ export function ProjectsPage() {
               <Compass className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold leading-none">Методика ОЭП/ПУЭ</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Универсальная методика для автономного транспорта
-              </p>
+              <p className="text-sm font-semibold leading-none">Определение ОЭП/ПУЭ</p>
             </div>
           </div>
           <UserMenu />

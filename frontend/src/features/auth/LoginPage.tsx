@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -57,7 +57,7 @@ export function LoginPage() {
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <CardHeader>
             <CardTitle className="text-lg">Учётная запись</CardTitle>
-            <CardDescription>Используйте email и пароль, указанные при регистрации.</CardDescription>
+            <CardDescription>Используйте email и временный пароль, полученные от администратора.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {formError ? (
@@ -98,10 +98,7 @@ export function LoginPage() {
         </form>
       </Card>
       <p className="text-center text-sm text-muted-foreground">
-        Нет учётной записи?{' '}
-        <Link to="/register" className="font-medium text-primary hover:underline">
-          Зарегистрироваться
-        </Link>
+        Учётная запись создаётся администратором.
       </p>
     </AuthLayout>
   )

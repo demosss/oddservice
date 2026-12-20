@@ -4,17 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
 import type { User } from '@/types'
 
-export interface RegisterPayload {
-  email: string
-  full_name: string
-  password: string
+export interface ChangePasswordPayload {
+  current_password: string
+  new_password: string
 }
 
 interface AuthContextValue {
   user: User | null
   isLoading: boolean
   login: (email: string, password: string) => Promise<User>
-  register: (payload: RegisterPayload) => Promise<User>
+  changePassword: (payload: ChangePasswordPayload) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -46,11 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  const registerMutation = useMutation({
-    mutationFn: (payload: RegisterPayload) => api.post<User>('/auth/register', payload),
-    onSuccess: (user) => {
-      queryClient.setQueryData(['auth', 'me'], user)
-    },
+  const changePasswordMutation = useMutation({
+    mutationFn: (payload: ChangePasswordPayload) => api.post<void>('/auth/change-password', payload),
   })
 
   const logoutMutation = useMutation({
@@ -66,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: meQuery.data ?? null,
     isLoading: meQuery.isLoading,
     login: (email, password) => loginMutation.mutateAsync({ email, password }),
-    register: (payload) => registerMutation.mutateAsync(payload),
+    changePassword: (payload) => changePasswordMutation.mutateAsync(payload),
     logout: () => logoutMutation.mutateAsync(),
   }
 

@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "Методика ОЭП/ПУЭ"
+    app_name: str = "Определение ОЭП/ПУЭ"
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./data/app.db"
     frontend_origin: str = "http://localhost:5173"
@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     document_max_size_mb: int = 50
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_always_eager: bool = False
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: str = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_timeout_seconds: float = 10.0
+    initial_admin_email: str = ""
+    initial_admin_password: str = ""
+    initial_admin_full_name: str = "Администратор"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

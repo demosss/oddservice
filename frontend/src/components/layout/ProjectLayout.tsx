@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeftRight,
   ChevronRight,
   Compass,
   LayoutDashboard,
@@ -66,10 +65,6 @@ function ProjectSidebar({ project, onNavigate }: { project: ProjectDetail; onNav
           <NavLink to={`${base}/classification`} className={navLinkClass} onClick={onNavigate}>
             <ListTree className="h-4 w-4 shrink-0" />
             Классификация параметров
-          </NavLink>
-          <NavLink to={`${base}/feedback`} className={navLinkClass} onClick={onNavigate}>
-            <ArrowLeftRight className="h-4 w-4 shrink-0" />
-            Обратные связи
           </NavLink>
           <NavLink to={`${base}/settings`} className={navLinkClass} onClick={onNavigate}>
             <Settings2 className="h-4 w-4 shrink-0" />

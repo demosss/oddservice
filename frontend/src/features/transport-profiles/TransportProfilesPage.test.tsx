@@ -35,7 +35,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
     user: authState.user,
     isLoading: false,
     login: vi.fn(),
-    register: vi.fn(),
+    changePassword: vi.fn(),
     logout: vi.fn(),
   }),
 }))

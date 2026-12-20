@@ -17,7 +17,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
             <Compass className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm font-medium text-primary">Методика ОЭП/ПУЭ</p>
+            <p className="text-sm font-medium text-primary">Определение ОЭП/ПУЭ</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           </div>

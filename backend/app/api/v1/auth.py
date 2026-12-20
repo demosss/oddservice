@@ -7,7 +7,7 @@ from app.core.config import get_settings
 from app.core.security import generate_session_token, hash_password, hash_session_token, verify_password
 from app.db.base import utcnow
 from app.db.models import User, UserSession
-from app.schemas.auth import LoginIn, RegisterIn, UserOut
+from app.schemas.auth import ChangePasswordIn, LoginIn, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -33,29 +33,6 @@ def _create_session(db: DbSession, user: User, response: Response) -> None:
     )
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterIn, response: Response, db: DbSession) -> User:
-    email = payload.email.lower()
-    if db.query(User).filter(User.email == email).first() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Пользователь с таким email уже зарегистрирован",
-        )
-    user = User(
-        email=email,
-        full_name=payload.full_name,
-        password_hash=hash_password(payload.password),
-    )
-    if db.query(User).count() == 0:
-        user.global_role = "admin"
-    db.add(user)
-    db.flush()
-    _create_session(db, user, response)
-    db.commit()
-    db.refresh(user)
-    return user
-
-
 @router.post("/login", response_model=UserOut)
 def login(payload: LoginIn, response: Response, db: DbSession) -> User:
     email = payload.email.lower()
@@ -79,6 +56,31 @@ def logout(request: Request, response: Response, db: DbSession) -> None:
         db.query(UserSession).filter(UserSession.token_hash == hash_session_token(token)).delete()
         db.commit()
     response.delete_cookie(settings.session_cookie_name, path="/")
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: ChangePasswordIn, request: Request, db: DbSession, user: CurrentUser
+) -> None:
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Неверный текущий пароль"
+        )
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Новый пароль должен отличаться от текущего",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    settings = get_settings()
+    current_token = request.cookies.get(settings.session_cookie_name)
+    if current_token:
+        db.query(UserSession).filter(
+            UserSession.user_id == user.id,
+            UserSession.token_hash != hash_session_token(current_token),
+        ).delete(synchronize_session=False)
+    db.commit()
 
 
 @router.get("/me", response_model=UserOut)
