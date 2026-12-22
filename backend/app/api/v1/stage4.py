@@ -4,17 +4,22 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
-from app.core.roles import EDIT_ROLES
+from app.core.roles import CONTRIBUTE_ROLES, EDIT_ROLES, MANAGE_ROLES
 from app.db.base import utcnow
 from app.db.models import (
     ChannelAdmissibility,
     Classification,
     ControlLink,
+    ExternalSystem,
     Function,
+    FunctionalMappingCell,
+    OperationModeRequirement,
     Parameter,
     PathSet,
+    StageExpertReview,
     SystemElement,
     User,
+    WorkloadPhase,
 )
 from app.schemas.stage4 import (
     ChannelAdmissibilityCreate,
@@ -23,21 +28,61 @@ from app.schemas.stage4 import (
     ControlLinkCreate,
     ControlLinkOut,
     ControlLinkUpdate,
+    ExternalSystemCreate,
+    ExternalSystemOut,
+    ExternalSystemUpdate,
+    FoCellOut,
+    FoCellUpdate,
+    FoGenerateOut,
+    FoValidateOut,
     FunctionCreate,
     FunctionOut,
     FunctionUpdate,
     MeasurementItemOut,
     MeasurementUpdate,
+    OperationModeCreate,
+    OperationModeOut,
+    OperationModeUpdate,
     PathSetCheckOut,
     PathSetCreate,
     PathSetOut,
     PathSetUpdate,
+    Stage4ApproveOut,
+    Stage4ReviewCreate,
+    Stage4ReviewOut,
+    Stage4ReviewUpdate,
     Stage4SummaryOut,
     SystemElementCreate,
     SystemElementOut,
     SystemElementUpdate,
+    WorkloadPhaseCreate,
+    WorkloadPhaseOut,
+    WorkloadPhaseUpdate,
+    WorkloadSettingsUpdate,
+    WorkloadSummaryOut,
 )
 from app.services.audit import write_audit
+from app.services.fo import (
+    Stage4Error,
+    approve_stage4,
+    da_for_mode,
+    external_system_to_dict,
+    fo_cell_to_dict,
+    fo_cells_view,
+    generate_cells,
+    is_f6_function,
+    merge_workload_settings,
+    operation_mode_to_dict,
+    review4_to_dict,
+    validate_cell_payload,
+    validate_cells,
+    validate_external_system,
+    validate_operation_mode,
+    validate_review4,
+    validate_workload_phase,
+    workload_summary,
+    workload_to_dict,
+)
 from app.services.stage4 import (
     _merge,
     admissibility_to_dict,
@@ -65,6 +110,10 @@ from app.services.stage4 import (
 router = APIRouter(tags=["stage4"])
 
 EDIT_MESSAGE = "Изменять данные этапа 4 могут владелец, руководитель и аналитик"
+MANAGE_MESSAGE = "Утверждать этап 4 могут владелец и руководитель"
+CONTRIBUTE_MESSAGE = (
+    "Оставлять экспертные замечания могут владелец, руководитель, аналитик, эксперт и рецензент"
+)
 
 FUNCTION_FIELDS = (
     "code",
@@ -802,6 +851,635 @@ def get_stage4_summary(
 ) -> Stage4SummaryOut:
     project, _ = get_project_access(db, project_id, user)
     return Stage4SummaryOut(**stage4_summary(db, project))
+
+
+# ---------------------------------------------------------------------------
+# Матрица ФО₀ (форма 4.7)
+# ---------------------------------------------------------------------------
+
+FO_CELL_FIELDS = (
+    "agent",
+    "mode",
+    "backup_agent",
+    "max_norm_mode",
+    "correction",
+    "lnrn",
+    "da",
+    "notes",
+)
+WORKLOAD_FIELDS = (
+    "phase_code",
+    "t_hours",
+    "responsible_post",
+    "f6_mode",
+    "omega",
+    "tau_hours",
+    "notes",
+)
+EXTERNAL_SYSTEM_FIELDS = (
+    "name",
+    "functions",
+    "phases",
+    "condition_expression",
+    "pathset_share",
+    "role",
+    "notes",
+)
+OPERATION_MODE_FIELDS = (
+    "phase_code",
+    "function_modes",
+    "lnrn",
+    "responsible_for_vehicle",
+    "onboard_requirements",
+    "external_requirements",
+    "compliance_norm",
+    "notes",
+)
+STAGE4_REVIEW_FIELDS = ("expert", "remark", "remark_type", "action", "return_step", "status")
+
+
+@router.get("/projects/{project_id}/stage4/fo-cells", response_model=list[FoCellOut])
+def list_fo_cells(project_id: int, db: DbSession, user: CurrentUser) -> list[FoCellOut]:
+    project, _ = get_project_access(db, project_id, user)
+    return [FoCellOut(**item) for item in fo_cells_view(db, project)]
+
+
+@router.post(
+    "/projects/{project_id}/stage4/fo-cells/generate", response_model=FoGenerateOut
+)
+def generate_fo_cells_route(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> FoGenerateOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    created = generate_cells(db, project)
+    write_audit(
+        db,
+        entity_type="fo_cell",
+        entity_id="generate",
+        action="generate",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"created": created},
+    )
+    db.commit()
+    return FoGenerateOut(created=created)
+
+
+@router.patch("/stage4/fo-cells/{cell_id}", response_model=FoCellOut)
+def update_fo_cell(
+    cell_id: int, payload: FoCellUpdate, db: DbSession, user: CurrentUser
+) -> FoCellOut:
+    record, role = _get_entity(db, FunctionalMappingCell, cell_id, user, "Клетка ФО₀ не найдена")
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    normalized, errors = validate_cell_payload(db, record.project_id, record, updates)
+    if errors:
+        raise _validation_error(errors)
+    for field, value in normalized.items():
+        setattr(record, field, value)
+    function = (
+        db.query(Function)
+        .filter(Function.project_id == record.project_id, Function.code == record.function_code)
+        .first()
+    )
+    if is_f6_function(function) and ("mode" in normalized or "da" in normalized):
+        if "da" not in normalized or normalized.get("da") is None:
+            record.da = da_for_mode(record.mode)
+    record.updated_at = utcnow()
+    violations = validate_cells(db, project_from_id(db, record.project_id))
+    current = next(
+        (
+            item
+            for item in violations
+            if item["function_code"] == record.function_code
+            and item["phase_code"] == record.phase_code
+        ),
+        None,
+    )
+    codes = current["codes"] if current else []
+    messages = current["messages"] if current else []
+    write_audit(
+        db,
+        entity_type="fo_cell",
+        entity_id=str(record.id),
+        action="update",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={
+            "function_code": record.function_code,
+            "phase_code": record.phase_code,
+            "fields": sorted(updates),
+        },
+    )
+    db.commit()
+    db.refresh(record)
+    return FoCellOut(**fo_cell_to_dict(record, codes, messages))
+
+
+@router.post("/projects/{project_id}/stage4/fo-cells/validate", response_model=FoValidateOut)
+def validate_fo_cells_route(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> FoValidateOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    violations = validate_cells(db, project)
+    write_audit(
+        db,
+        entity_type="fo_cell",
+        entity_id="validate",
+        action="validate",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"violations": len(violations)},
+    )
+    db.commit()
+    return FoValidateOut(violations=violations, ok=len(violations) == 0)
+
+
+def project_from_id(db: Session, project_id: int) -> Any:
+    from app.db.models import Project
+
+    return db.get(Project, project_id)
+
+
+# ---------------------------------------------------------------------------
+# Нагрузка оператора (форма 4.8)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/projects/{project_id}/stage4/workload", response_model=list[WorkloadPhaseOut])
+def list_workload(project_id: int, db: DbSession, user: CurrentUser) -> list[WorkloadPhaseOut]:
+    project, _ = get_project_access(db, project_id, user)
+    records = (
+        db.query(WorkloadPhase)
+        .filter(WorkloadPhase.project_id == project.id)
+        .order_by(WorkloadPhase.phase_code, WorkloadPhase.id)
+        .all()
+    )
+    return [WorkloadPhaseOut(**workload_to_dict(item)) for item in records]
+
+
+@router.post(
+    "/projects/{project_id}/stage4/workload",
+    response_model=WorkloadPhaseOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_workload(
+    project_id: int, payload: WorkloadPhaseCreate, db: DbSession, user: CurrentUser
+) -> WorkloadPhaseOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    normalized, errors = validate_workload_phase(db, project.id, payload.model_dump())
+    if errors:
+        raise _validation_error(errors)
+    record = WorkloadPhase(project_id=project.id, **normalized)
+    db.add(record)
+    db.flush()
+    write_audit(
+        db,
+        entity_type="workload_phase",
+        entity_id=str(record.id),
+        action="create",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"phase_code": record.phase_code, "t_hours": record.t_hours},
+    )
+    db.commit()
+    db.refresh(record)
+    return WorkloadPhaseOut(**workload_to_dict(record))
+
+
+@router.patch("/stage4/workload/{record_id}", response_model=WorkloadPhaseOut)
+def update_workload(
+    record_id: int,
+    payload: WorkloadPhaseUpdate,
+    db: DbSession,
+    user: CurrentUser,
+) -> WorkloadPhaseOut:
+    record, role = _get_entity(db, WorkloadPhase, record_id, user, "Запись нагрузки не найдена")
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    data = _merge(record, WORKLOAD_FIELDS, updates)
+    normalized, errors = validate_workload_phase(db, record.project_id, data, record_id=record.id)
+    if errors:
+        raise _validation_error(errors)
+    for field in WORKLOAD_FIELDS:
+        setattr(record, field, normalized[field])
+    write_audit(
+        db,
+        entity_type="workload_phase",
+        entity_id=str(record.id),
+        action="update",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"phase_code": record.phase_code, "fields": sorted(updates)},
+    )
+    db.commit()
+    db.refresh(record)
+    return WorkloadPhaseOut(**workload_to_dict(record))
+
+
+@router.delete("/stage4/workload/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_workload(record_id: int, db: DbSession, user: CurrentUser) -> None:
+    record, role = _get_entity(db, WorkloadPhase, record_id, user, "Запись нагрузки не найдена")
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    write_audit(
+        db,
+        entity_type="workload_phase",
+        entity_id=str(record.id),
+        action="delete",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"phase_code": record.phase_code},
+    )
+    db.delete(record)
+    db.commit()
+
+
+@router.get("/projects/{project_id}/stage4/workload/summary", response_model=WorkloadSummaryOut)
+def get_workload_summary(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> WorkloadSummaryOut:
+    project, _ = get_project_access(db, project_id, user)
+    return WorkloadSummaryOut(**workload_summary(db, project))
+
+
+@router.patch("/projects/{project_id}/stage4/workload/settings", response_model=WorkloadSummaryOut)
+def update_workload_settings(
+    project_id: int,
+    payload: WorkloadSettingsUpdate,
+    db: DbSession,
+    user: CurrentUser,
+) -> WorkloadSummaryOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    try:
+        merged = merge_workload_settings(db, project, updates)
+    except Stage4Error as exc:
+        raise _validation_error(exc.errors) from exc
+    settings = dict(project.settings or {})
+    settings["stage4"] = merged
+    project.settings = settings
+    project.updated_at = utcnow()
+    write_audit(
+        db,
+        entity_type="project",
+        entity_id=str(project.id),
+        action="update_stage4_workload_settings",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"fields": sorted(updates)},
+    )
+    db.commit()
+    db.refresh(project)
+    return WorkloadSummaryOut(**workload_summary(db, project))
+
+
+# ---------------------------------------------------------------------------
+# Внешние системы ПУЭ (форма 4.9)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/projects/{project_id}/stage4/external-systems",
+    response_model=list[ExternalSystemOut],
+)
+def list_external_systems(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> list[ExternalSystemOut]:
+    project, _ = get_project_access(db, project_id, user)
+    records = (
+        db.query(ExternalSystem)
+        .filter(ExternalSystem.project_id == project.id)
+        .order_by(ExternalSystem.id)
+        .all()
+    )
+    return [ExternalSystemOut(**external_system_to_dict(item)) for item in records]
+
+
+@router.post(
+    "/projects/{project_id}/stage4/external-systems",
+    response_model=ExternalSystemOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_external_system(
+    project_id: int, payload: ExternalSystemCreate, db: DbSession, user: CurrentUser
+) -> ExternalSystemOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    normalized, errors = validate_external_system(db, project.id, payload.model_dump())
+    if errors:
+        raise _validation_error(errors)
+    record = ExternalSystem(project_id=project.id, **normalized)
+    db.add(record)
+    db.flush()
+    write_audit(
+        db,
+        entity_type="external_system",
+        entity_id=str(record.id),
+        action="create",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"name": record.name, "role": record.role},
+    )
+    db.commit()
+    db.refresh(record)
+    return ExternalSystemOut(**external_system_to_dict(record))
+
+
+@router.patch("/stage4/external-systems/{record_id}", response_model=ExternalSystemOut)
+def update_external_system(
+    record_id: int,
+    payload: ExternalSystemUpdate,
+    db: DbSession,
+    user: CurrentUser,
+) -> ExternalSystemOut:
+    record, role = _get_entity(
+        db, ExternalSystem, record_id, user, "Внешняя система не найдена"
+    )
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    data = _merge(record, EXTERNAL_SYSTEM_FIELDS, updates)
+    normalized, errors = validate_external_system(
+        db, record.project_id, data, record_id=record.id
+    )
+    if errors:
+        raise _validation_error(errors)
+    for field in EXTERNAL_SYSTEM_FIELDS:
+        setattr(record, field, normalized[field])
+    write_audit(
+        db,
+        entity_type="external_system",
+        entity_id=str(record.id),
+        action="update",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"name": record.name, "fields": sorted(updates)},
+    )
+    db.commit()
+    db.refresh(record)
+    return ExternalSystemOut(**external_system_to_dict(record))
+
+
+@router.delete("/stage4/external-systems/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_external_system(record_id: int, db: DbSession, user: CurrentUser) -> None:
+    record, role = _get_entity(
+        db, ExternalSystem, record_id, user, "Внешняя система не найдена"
+    )
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    write_audit(
+        db,
+        entity_type="external_system",
+        entity_id=str(record.id),
+        action="delete",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"name": record.name},
+    )
+    db.delete(record)
+    db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Режим эксплуатации и персонал (форма 4.10)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/projects/{project_id}/stage4/operation-modes",
+    response_model=list[OperationModeOut],
+)
+def list_operation_modes(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> list[OperationModeOut]:
+    project, _ = get_project_access(db, project_id, user)
+    records = (
+        db.query(OperationModeRequirement)
+        .filter(OperationModeRequirement.project_id == project.id)
+        .order_by(OperationModeRequirement.phase_code, OperationModeRequirement.id)
+        .all()
+    )
+    return [OperationModeOut(**operation_mode_to_dict(item)) for item in records]
+
+
+@router.post(
+    "/projects/{project_id}/stage4/operation-modes",
+    response_model=OperationModeOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_operation_mode(
+    project_id: int, payload: OperationModeCreate, db: DbSession, user: CurrentUser
+) -> OperationModeOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    normalized, errors = validate_operation_mode(db, project.id, payload.model_dump())
+    if errors:
+        raise _validation_error(errors)
+    record = OperationModeRequirement(project_id=project.id, **normalized)
+    db.add(record)
+    db.flush()
+    write_audit(
+        db,
+        entity_type="operation_mode",
+        entity_id=str(record.id),
+        action="create",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"phase_code": record.phase_code, "lnrn": record.lnrn},
+    )
+    db.commit()
+    db.refresh(record)
+    return OperationModeOut(**operation_mode_to_dict(record))
+
+
+@router.patch("/stage4/operation-modes/{record_id}", response_model=OperationModeOut)
+def update_operation_mode(
+    record_id: int,
+    payload: OperationModeUpdate,
+    db: DbSession,
+    user: CurrentUser,
+) -> OperationModeOut:
+    record, role = _get_entity(
+        db, OperationModeRequirement, record_id, user, "Режим эксплуатации не найден"
+    )
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    data = _merge(record, OPERATION_MODE_FIELDS, updates)
+    normalized, errors = validate_operation_mode(
+        db, record.project_id, data, record_id=record.id
+    )
+    if errors:
+        raise _validation_error(errors)
+    for field in OPERATION_MODE_FIELDS:
+        setattr(record, field, normalized[field])
+    write_audit(
+        db,
+        entity_type="operation_mode",
+        entity_id=str(record.id),
+        action="update",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"phase_code": record.phase_code, "fields": sorted(updates)},
+    )
+    db.commit()
+    db.refresh(record)
+    return OperationModeOut(**operation_mode_to_dict(record))
+
+
+@router.delete("/stage4/operation-modes/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_operation_mode(record_id: int, db: DbSession, user: CurrentUser) -> None:
+    record, role = _get_entity(
+        db, OperationModeRequirement, record_id, user, "Режим эксплуатации не найден"
+    )
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    write_audit(
+        db,
+        entity_type="operation_mode",
+        entity_id=str(record.id),
+        action="delete",
+        user_id=user.id,
+        project_id=record.project_id,
+        payload={"phase_code": record.phase_code},
+    )
+    db.delete(record)
+    db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Экспертная проверка (форма 4.11)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/projects/{project_id}/stage4/expert-reviews",
+    response_model=list[Stage4ReviewOut],
+)
+def list_stage4_reviews(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> list[Stage4ReviewOut]:
+    project, _ = get_project_access(db, project_id, user)
+    reviews = (
+        db.query(StageExpertReview)
+        .filter(
+            StageExpertReview.project_id == project.id,
+            StageExpertReview.stage == "4",
+        )
+        .order_by(StageExpertReview.id)
+        .all()
+    )
+    return [Stage4ReviewOut(**review4_to_dict(item)) for item in reviews]
+
+
+@router.post(
+    "/projects/{project_id}/stage4/expert-reviews",
+    response_model=Stage4ReviewOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_stage4_review(
+    project_id: int, payload: Stage4ReviewCreate, db: DbSession, user: CurrentUser
+) -> Stage4ReviewOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, CONTRIBUTE_ROLES, CONTRIBUTE_MESSAGE)
+    normalized, errors = validate_review4(payload.model_dump())
+    if errors:
+        raise _validation_error(errors)
+    now = utcnow()
+    review = StageExpertReview(
+        project_id=project.id,
+        **normalized,
+        created_at=now,
+        closed_at=now if normalized["status"] == "closed" else None,
+    )
+    db.add(review)
+    db.flush()
+    write_audit(
+        db,
+        entity_type="stage_expert_review",
+        entity_id=str(review.id),
+        action="create",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"stage": "4", "expert": review.expert, "remark_type": review.remark_type},
+    )
+    db.commit()
+    db.refresh(review)
+    return Stage4ReviewOut(**review4_to_dict(review))
+
+
+@router.patch("/stage4/expert-reviews/{review_id}", response_model=Stage4ReviewOut)
+def update_stage4_review(
+    review_id: int, payload: Stage4ReviewUpdate, db: DbSession, user: CurrentUser
+) -> Stage4ReviewOut:
+    review, role = _get_entity(
+        db, StageExpertReview, review_id, user, "Экспертное замечание не найдено"
+    )
+    if review.stage != "4":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Экспертное замечание этапа 4 не найдено",
+        )
+    ensure_role(role, CONTRIBUTE_ROLES, CONTRIBUTE_MESSAGE)
+    updates = payload.model_dump(exclude_unset=True)
+    data = _merge(review, STAGE4_REVIEW_FIELDS, updates)
+    normalized, errors = validate_review4(data)
+    if errors:
+        raise _validation_error(errors)
+    for field in STAGE4_REVIEW_FIELDS:
+        setattr(review, field, normalized[field])
+    if normalized["status"] == "closed":
+        if review.closed_at is None:
+            review.closed_at = utcnow()
+    else:
+        review.closed_at = None
+    write_audit(
+        db,
+        entity_type="stage_expert_review",
+        entity_id=str(review.id),
+        action="update",
+        user_id=user.id,
+        project_id=review.project_id,
+        payload={"stage": "4", "expert": review.expert, "status": review.status, "fields": sorted(updates)},
+    )
+    db.commit()
+    db.refresh(review)
+    return Stage4ReviewOut(**review4_to_dict(review))
+
+
+@router.post("/projects/{project_id}/stage4/approve", response_model=Stage4ApproveOut)
+def approve_stage4_route(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> Stage4ApproveOut:
+    project, role = get_project_access(db, project_id, user)
+    ensure_role(role, MANAGE_ROLES, MANAGE_MESSAGE)
+    try:
+        progress = approve_stage4(db, project, user)
+    except Stage4Error as exc:
+        db.rollback()
+        raise _validation_error(exc.errors) from exc
+    write_audit(
+        db,
+        entity_type="stage_progress",
+        entity_id=str(progress.id),
+        action="approve",
+        user_id=user.id,
+        project_id=project.id,
+        payload={"stage": "4", "version": "1.0.0"},
+    )
+    db.commit()
+    db.refresh(progress)
+    stored = progress.criteria if isinstance(progress.criteria, dict) else {}
+    return Stage4ApproveOut(
+        stage=progress.stage,
+        status=progress.status,
+        version=stored.get("version"),
+        criteria=stored.get("criteria", []),
+        snapshot=stored.get("snapshot"),
+        approved_by_id=progress.approved_by_id,
+        approved_at=progress.approved_at,
+        updated_at=progress.updated_at,
+    )
 
 
 __all__ = ["router"]

@@ -64,6 +64,7 @@ from app.services.classification import ClassificationError, enrich_classificati
 from app.services.document_parser import (
     DocumentParseError,
     delete_stored_file,
+    extracted_blocks_relative_path,
     save_upload_stream,
     suggest_title,
 )
@@ -628,6 +629,8 @@ def delete_document(document_id: int, db: DbSession, user: CurrentUser) -> None:
     db.commit()
     delete_stored_file(stored_path)
     delete_stored_file(extracted_path)
+    if stored_path:
+        delete_stored_file(extracted_blocks_relative_path(stored_path))
 
 
 def _analysis_run_out(run: DocumentAnalysisRun) -> DocumentAnalysisRunOut:
@@ -902,6 +905,8 @@ async def attach_document_file(
     db.refresh(document)
     delete_stored_file(previous_path)
     delete_stored_file(previous_extracted_path)
+    if previous_path:
+        delete_stored_file(extracted_blocks_relative_path(previous_path))
     if not _enqueue_processing(document.id):
         db.refresh(document)
     return NormativeDocumentOut.model_validate(document)

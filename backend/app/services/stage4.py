@@ -8,13 +8,18 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     ChannelAdmissibility,
     ControlLink,
+    ExternalSystem,
     Function,
+    FunctionalMappingCell,
+    OperationModeRequirement,
     Parameter,
     PathSet,
     Project,
+    StageExpertReview,
     StageProgress,
     SystemElement,
     TripPhase,
+    WorkloadPhase,
 )
 from app.services.stage2_statements import active_classification
 from app.services.stage3 import project_settings
@@ -1165,8 +1170,21 @@ def evaluate_stage4_part1(db: Session, project: Project) -> list[dict[str, Any]]
     ]
 
 
+def _stored_criteria(progress: StageProgress | None) -> list[dict] | None:
+    if progress is None:
+        return None
+    criteria = progress.criteria
+    if isinstance(criteria, dict) and isinstance(criteria.get("criteria"), list):
+        return criteria["criteria"]
+    if isinstance(criteria, list):
+        return criteria
+    return None
+
+
 def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
-    """Сводка готовности этапа 4 (часть 1): метрики, проверки 4.2а и критерии."""
+    """Сводка готовности этапа 4: метрики, проверки, нагрузка и критерии К1–К9."""
+    from app.services.fo import evaluate_stage4, fo_cells_view, workload_summary
+
     project_id = project.id
     progress = (
         db.query(StageProgress)
@@ -1174,7 +1192,9 @@ def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
         .first()
     )
     approved = progress is not None and progress.status == "approved"
-    criteria = evaluate_stage4_part1(db, project)
+    criteria = _stored_criteria(progress) if approved else None
+    if criteria is None:
+        criteria = evaluate_stage4(db, project)
     functions = (
         db.query(Function)
         .filter(Function.project_id == project_id)
@@ -1204,12 +1224,49 @@ def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
         for item in significant
         if not measurement_issues(item, phase_codes)
     )
+    fo_violations = fo_cells_view(db, project)
+    fo_violations = [item for item in fo_violations if item.get("codes")]
+    workload = workload_summary(db, project)
+    fo_cells_count = (
+        db.query(FunctionalMappingCell)
+        .filter(FunctionalMappingCell.project_id == project_id)
+        .count()
+    )
+    workload_phases_count = (
+        db.query(WorkloadPhase)
+        .filter(WorkloadPhase.project_id == project_id)
+        .count()
+    )
+    external_systems_count = (
+        db.query(ExternalSystem)
+        .filter(ExternalSystem.project_id == project_id)
+        .count()
+    )
+    operation_modes_count = (
+        db.query(OperationModeRequirement)
+        .filter(OperationModeRequirement.project_id == project_id)
+        .count()
+    )
+    reviews = (
+        db.query(StageExpertReview)
+        .filter(
+            StageExpertReview.project_id == project_id,
+            StageExpertReview.stage == "4",
+        )
+        .all()
+    )
+    open_reviews_count = sum(1 for review in reviews if review.status != "closed")
     has_data = bool(
         functions_count
         or elements_count
         or path_sets_count
         or links_count
         or admissibility_count
+        or fo_cells_count
+        or workload_phases_count
+        or external_systems_count
+        or operation_modes_count
+        or reviews
     )
     if approved:
         status = "approved"
@@ -1234,6 +1291,8 @@ def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
         "path_set_check": path_set_check_result(db, project),
         "measurement_gaps": measurement_completeness(db, project),
         "thresholds": resolve_channel_thresholds(db, project),
+        "fo_violations": fo_violations,
+        "workload": workload,
         "metrics": {
             "functions_count": functions_count,
             "critical_functions_count": sum(1 for item in functions if item.is_critical),
@@ -1245,6 +1304,13 @@ def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
             "parameters_count": len(parameters),
             "significant_parameters_count": len(significant),
             "measurement_complete_count": complete_count,
+            "fo_cells_count": fo_cells_count,
+            "fo_violations_count": len(fo_violations),
+            "workload_phases_count": workload_phases_count,
+            "external_systems_count": external_systems_count,
+            "operation_modes_count": operation_modes_count,
+            "expert_reviews_count": len(reviews),
+            "open_reviews_count": open_reviews_count,
         },
     }
 

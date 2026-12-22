@@ -36,6 +36,7 @@ class DocumentMetadataDraft(BaseModel):
 
 class RequirementDraft(BaseModel):
     source_point: str = ""
+    source_block: str = ""
     modality: str = ""
     addressee: str = ""
     action: str = ""

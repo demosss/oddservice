@@ -148,7 +148,14 @@ DEFAULT_SETTINGS = {
     "l_max_ku_sec": 2,
     "b_min_mbps": 0.1,
     "eta_min": 0.95,
+    "workload_limit_w_star": 0.7,
+    "simultaneous_probability_max": 0.05,
 }
+
+
+def criterion_models(dynamic: str) -> dict:
+    """Возвращает блок моделей критериев с выбором динамической модели."""
+    return {"dynamic": dynamic}
 
 
 def default_settings() -> dict:
@@ -217,6 +224,7 @@ BUILTIN_PROFILES: list[dict] = [
             "situation_templates": ["расхождение", "обгон", "шлюзование", "перекат"],
             "modifier_templates": ["ночь", "туман", "лёд", "сильный ветер"],
             "normative_hierarchy": normative_hierarchy("Правила классификационного общества"),
+            "criterion_models": criterion_models("quadratic_water"),
             "defaults": default_settings(),
         },
     },
@@ -260,6 +268,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Правила классификационного общества и правила внутренних водных путей"
             ),
+            "criterion_models": criterion_models("quadratic_water"),
             "defaults": default_settings(),
         },
     },
@@ -303,6 +312,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Отраслевой стандарт и правила инфраструктурного оператора"
             ),
+            "criterion_models": criterion_models("deceleration_rail"),
             "defaults": default_settings(),
         },
     },
@@ -346,6 +356,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Отраслевой стандарт и технические регламенты"
             ),
+            "criterion_models": criterion_models("deceleration_road"),
             "defaults": default_settings(),
         },
     },
@@ -383,6 +394,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Отраслевой стандарт и правила городского транспорта"
             ),
+            "criterion_models": criterion_models("deceleration_road"),
             "defaults": default_settings(),
         },
     },
@@ -420,6 +432,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Отраслевой стандарт и правила метрополитена"
             ),
+            "criterion_models": criterion_models("deceleration_road"),
             "defaults": default_settings(),
         },
     },
@@ -467,6 +480,7 @@ BUILTIN_PROFILES: list[dict] = [
             "normative_hierarchy": normative_hierarchy(
                 "Стандарты и рекомендуемая практика ИКАО, отраслевые стандарты"
             ),
+            "criterion_models": criterion_models("deceleration_generic"),
             "defaults": default_settings(),
         },
     },
@@ -509,6 +523,7 @@ BUILTIN_PROFILES: list[dict] = [
             "situation_templates": ["движение по маршруту", "остановка", "маневрирование"],
             "modifier_templates": ["ночь", "плохая видимость", "сильный ветер", "отказ связи"],
             "normative_hierarchy": normative_hierarchy("Отраслевой стандарт"),
+            "criterion_models": criterion_models("quadratic_generic"),
             "defaults": default_settings(),
         },
     },

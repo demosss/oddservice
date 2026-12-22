@@ -23,6 +23,7 @@ class LlmConfig:
     model: str
     temperature: float
     timeout_seconds: float
+    enable_thinking: bool = False
 
 
 def normalize_endpoint(endpoint: str) -> str:
@@ -55,6 +56,7 @@ def get_llm_config() -> LlmConfig | None:
             model=settings.llm_model,
             temperature=float(settings.llm_temperature),
             timeout_seconds=float(settings.llm_timeout_seconds),
+            enable_thinking=settings.llm_enable_thinking,
         )
     return None
 
@@ -74,6 +76,11 @@ def llm_status() -> dict[str, Any]:
 
 
 def build_chat_model(config: LlmConfig, temperature: float | None = None) -> ChatOpenAI:
+    extra_body = None
+    if "qwen" in config.model.lower():
+        extra_body = {
+            "chat_template_kwargs": {"enable_thinking": config.enable_thinking}
+        }
     return ChatOpenAI(
         model=config.model,
         base_url=config.endpoint,
@@ -81,6 +88,7 @@ def build_chat_model(config: LlmConfig, temperature: float | None = None) -> Cha
         temperature=config.temperature if temperature is None else temperature,
         timeout=config.timeout_seconds,
         max_retries=1,
+        extra_body=extra_body,
     )
 
 

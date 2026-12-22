@@ -47,7 +47,137 @@ SETTINGS_SPEC: dict[str, SettingSpec] = {
     "l_max_ku_sec": SettingSpec("number", 0.001, 86400),
     "b_min_mbps": SettingSpec("number", 0.001, 1000000),
     "eta_min": SettingSpec("number", 0, 1),
+    "workload_limit_w_star": SettingSpec("number", 0, 1),
+    "simultaneous_probability_max": SettingSpec("number", 0, 1),
 }
+
+DYNAMIC_MODEL_CODES = (
+    "quadratic_water",
+    "deceleration_rail",
+    "deceleration_road",
+    "deceleration_generic",
+    "quadratic_generic",
+)
+
+STAGE5_KEYS = (
+    "t_r",
+    "delta_s",
+    "z",
+    "z_safety",
+    "epsilon_r",
+    "delta_v",
+    "delta_kr",
+    "d_dispersal",
+    "rounding_step",
+    "dynamic_model",
+)
+
+STAGE5_NON_NEGATIVE_KEYS = (
+    "t_r",
+    "delta_s",
+    "z",
+    "z_safety",
+    "epsilon_r",
+    "delta_v",
+    "delta_kr",
+    "d_dispersal",
+    "rounding_step",
+)
+
+
+def validate_stage5_settings(value: Any) -> dict[str, Any]:
+    """Проверяет настройки критериев этапа 5 в project.settings.stage5."""
+    if not isinstance(value, dict):
+        raise SettingsValidationError("Настройки этапа 5 должны быть объектом JSON")
+    normalized: dict[str, Any] = {}
+    for key, raw in value.items():
+        if key not in STAGE5_KEYS:
+            raise SettingsValidationError(f"Неизвестный параметр этапа 5: {key}")
+        if key == "dynamic_model":
+            if raw in (None, ""):
+                normalized[key] = ""
+                continue
+            if not isinstance(raw, str) or raw not in DYNAMIC_MODEL_CODES:
+                raise SettingsValidationError(
+                    "Модель динамического критерия должна быть одной из: "
+                    + ", ".join(DYNAMIC_MODEL_CODES)
+                )
+            normalized[key] = raw
+            continue
+        if isinstance(raw, bool) or not isinstance(raw, int | float):
+            raise SettingsValidationError(f"Параметр «{key}» должен быть числом")
+        number = float(raw)
+        if not math.isfinite(number):
+            raise SettingsValidationError(f"Параметр «{key}» должен быть конечным числом")
+        if key in STAGE5_NON_NEGATIVE_KEYS and number < 0:
+            raise SettingsValidationError(f"Параметр «{key}» должен быть неотрицательным числом")
+        if key == "rounding_step" and number <= 0:
+            raise SettingsValidationError("Шаг округления порогов должен быть положительным числом")
+        normalized[key] = number
+    return normalized
+
+
+STAGE4_WORKLOAD_KEYS = (
+    "p",
+    "q",
+    "N",
+    "T",
+    "w_star",
+    "p_star",
+    "discrete_tasks",
+    "dispatch_schedule",
+)
+
+
+def validate_stage4_settings(value: Any) -> dict[str, Any]:
+    """Проверяет настройки нагрузки оператора в project.settings.stage4."""
+    if not isinstance(value, dict):
+        raise SettingsValidationError("Настройки этапа 4 должны быть объектом JSON")
+    normalized: dict[str, Any] = {}
+    for key, raw in value.items():
+        if key not in STAGE4_WORKLOAD_KEYS:
+            raise SettingsValidationError(f"Неизвестный параметр этапа 4: {key}")
+        if key == "discrete_tasks":
+            if raw is None:
+                raw = []
+            if not isinstance(raw, list):
+                raise SettingsValidationError("Дискретные задачи должны быть массивом часов")
+            tasks: list[float] = []
+            for index, item in enumerate(raw, start=1):
+                if isinstance(item, bool) or not isinstance(item, int | float):
+                    raise SettingsValidationError(
+                        f"Дискретная задача {index} должна быть числом часов"
+                    )
+                number = float(item)
+                if not math.isfinite(number) or number < 0:
+                    raise SettingsValidationError(
+                        f"Дискретная задача {index} должна быть неотрицательным конечным числом"
+                    )
+                tasks.append(number)
+            normalized[key] = tasks
+        elif key == "dispatch_schedule":
+            if raw is None:
+                raw = ""
+            if not isinstance(raw, str):
+                raise SettingsValidationError("Расписание диспетчеризации должно быть строкой")
+            normalized[key] = raw
+        elif key == "N":
+            if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+                raise SettingsValidationError("Число транспортных средств N должно быть целым неотрицательным числом")
+            normalized[key] = raw
+        else:
+            if isinstance(raw, bool) or not isinstance(raw, int | float):
+                raise SettingsValidationError(f"Параметр «{key}» должен быть числом")
+            number = float(raw)
+            if not math.isfinite(number):
+                raise SettingsValidationError(f"Параметр «{key}» должен быть конечным числом")
+            if key == "T":
+                if number <= 0:
+                    raise SettingsValidationError("Время T должно быть положительным числом")
+            elif number < 0 or number > 1:
+                raise SettingsValidationError(f"Параметр «{key}» должен быть числом от 0 до 1")
+            normalized[key] = number
+    return normalized
 
 DEFAULT_SETTINGS_KEYS: tuple[str, ...] = tuple(SETTINGS_SPEC)
 
@@ -68,6 +198,12 @@ def validate_settings(settings: Any) -> dict[str, Any]:
         raise SettingsValidationError("Параметры процедур должны быть объектом JSON")
     normalized: dict[str, Any] = {}
     for key, value in settings.items():
+        if key == "stage4":
+            normalized[key] = validate_stage4_settings(value)
+            continue
+        if key == "stage5":
+            normalized[key] = validate_stage5_settings(value)
+            continue
         spec = SETTINGS_SPEC.get(key)
         if spec is None:
             raise SettingsValidationError(f"Неизвестный параметр процедур: {key}")

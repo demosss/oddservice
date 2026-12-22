@@ -1,4 +1,5 @@
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ from docx import Document as DocxDocument
 from pypdf import PdfReader
 
 from app.core.config import get_settings
+from app.services.document_blocks import ParsedDocument, parsed_document_from_text
 
 ALLOWED_EXTENSIONS = (
     ".docx",
@@ -366,20 +368,73 @@ def read_extracted_text(relative_path: str | None) -> str | None:
     return text or None
 
 
+def extract_document(path: Path, extension: str | None = None) -> ParsedDocument:
+    ext = (extension or path.suffix).lower()
+    if ext == ".pdf":
+        from app.services.docling_parser import parse_pdf
+
+        return parse_pdf(path)
+    text = extract_text(path, ext)
+    return parsed_document_from_text(text, parser=f"legacy:{ext.lstrip('.')}")
+
+
+def extract_document_from_stored_file(relative_path: str) -> ParsedDocument:
+    target = resolve_path(relative_path)
+    return extract_document(target, target.suffix.lower())
+
+
+def extracted_blocks_relative_path(source_relative_path: str) -> str:
+    return f"{source_relative_path}.extracted.json"
+
+
+def write_extracted_blocks(source_relative_path: str, document: ParsedDocument) -> str:
+    source = resolve_path(source_relative_path)
+    target = source.with_name(f"{source.name}.extracted.json")
+    target.write_text(
+        json.dumps(document.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return target.relative_to(storage_root()).as_posix()
+
+
+def write_extracted_document(source_relative_path: str, document: ParsedDocument) -> str:
+    text_path = write_extracted_text(source_relative_path, document.text)
+    write_extracted_blocks(source_relative_path, document)
+    return text_path
+
+
+def read_extracted_blocks(relative_path: str | None) -> ParsedDocument | None:
+    if not relative_path:
+        return None
+    try:
+        target = resolve_path(relative_path)
+        payload = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            return None
+        return ParsedDocument.from_dict(payload)
+    except (DocumentParseError, OSError, UnicodeDecodeError, ValueError):
+        return None
+
+
 __all__ = [
     "ALLOWED_EXTENSIONS",
     "ALLOWED_EXTENSIONS_LABEL",
     "DocumentParseError",
     "StoredDocumentFile",
     "delete_stored_file",
+    "extract_document",
+    "extract_document_from_stored_file",
     "extract_text",
     "extract_text_from_stored_file",
+    "extracted_blocks_relative_path",
     "extracted_text_relative_path",
+    "read_extracted_blocks",
     "read_extracted_text",
     "resolve_path",
     "save_upload",
     "save_upload_stream",
     "storage_root",
     "suggest_title",
+    "write_extracted_document",
+    "write_extracted_blocks",
     "write_extracted_text",
 ]

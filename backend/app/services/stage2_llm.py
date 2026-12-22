@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, TypedDict
 
@@ -17,8 +18,9 @@ from app.db.models import (
     NormativeStatement,
 )
 from app.db.session import SessionLocal
+from app.services.document_blocks import DocumentBlock, ParsedDocument, parsed_document_from_text
 from app.services.document_parser import DocumentParseError
-from app.services.document_processing import ensure_extracted_text
+from app.services.document_processing import ensure_extracted_document
 from app.services.llm import LlmError, get_llm_config, invoke_json
 from app.services.stage2 import next_requirement_code, validate_requirement
 from app.services.stage2_llm_schemas import (
@@ -75,6 +77,8 @@ REQUIREMENTS_SYSTEM_PROMPT = """Ты эксперт по нормативным 
 - конструкцию «X или Y» записывай как одно условие, «кроме E» – как исключение в условии;
 - определения, цели и декларации не выделяй как требования;
 - в source_point указывай пункт, статью или раздел источника;
+- в source_block указывай идентификатор block_... того блока, из которого взято требование;
+  если пункт в тексте не обозначен, используй страницу и раздел из метаданных блока, не выдумывай номер;
 - condition_text – словесное условие через параметры, операторы и пороги, если оно есть;
 - action – требуется ли действие или ограничение;
 - modality – модальность нормы (например, «должен», «запрещается», «допускается только»).
@@ -155,6 +159,7 @@ class Stage2AnalysisState(TypedDict, total=False):
     document_id: int
     options: dict[str, bool]
     text: str
+    parsed_document: ParsedDocument
     warnings: list[str]
     counts: dict[str, int]
 
@@ -253,21 +258,91 @@ def _normalize_thresholds(value: Any) -> list[dict[str, str]]:
     return result
 
 
-def _split_text(text: str) -> list[str]:
+def _split_document(document: ParsedDocument) -> list[list[DocumentBlock]]:
     settings = get_settings()
+    max_chars = max(1000, int(settings.llm_chunk_chars))
+    overlap = min(max(0, int(settings.llm_chunk_overlap)), max_chars - 1)
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=max(1000, int(settings.llm_chunk_chars)),
-        chunk_overlap=max(0, int(settings.llm_chunk_overlap)),
+        chunk_size=max_chars,
+        chunk_overlap=overlap,
         separators=["\n\n", "\n", ". ", "; ", " ", ""],
     )
-    chunks = splitter.split_text(text)
-    max_chunks = max(1, int(settings.llm_max_chunks))
-    if len(chunks) > max_chunks:
-        chunks = chunks[:max_chunks]
-    return chunks
+    groups: list[list[DocumentBlock]] = []
+    current: list[DocumentBlock] = []
+    current_size = 0
+    for block in document.blocks:
+        block_size = len(block.render())
+        if block_size > max_chars:
+            if current:
+                groups.append(current)
+                current = []
+                current_size = 0
+            parts = splitter.split_text(block.text) or [block.text]
+            for index, part in enumerate(parts, start=1):
+                groups.append(
+                    [
+                        replace(
+                            block,
+                            block_id=f"{block.block_id}_part_{index}",
+                            text=part,
+                            table=None,
+                        )
+                    ]
+                )
+            continue
+        if current and current_size + block_size + 2 > max_chars:
+            groups.append(current)
+            current = []
+            current_size = 0
+        current.append(block)
+        current_size += block_size + 2
+    if current:
+        groups.append(current)
+    return groups
 
 
-def _set_progress(db: Session, run_id: int, step: str, message: str) -> None:
+def _enabled_steps(run: DocumentAnalysisRun) -> list[str]:
+    return [step for step in STEPS if run.options.get(step, True)]
+
+
+def _progress_snapshot(
+    run: DocumentAnalysisRun, progress: dict[str, Any]
+) -> dict[str, Any]:
+    enabled = _enabled_steps(run)
+    completed = [
+        step
+        for step in enabled
+        if step in set(progress.get("completed_steps", []))
+    ]
+    current_item = max(0, int(progress.get("current_item", 0) or 0))
+    total_items = max(0, int(progress.get("total_items", 0) or 0))
+    current_item = min(current_item, total_items) if total_items else 0
+    completed_units = float(len(completed))
+    if (
+        run.current_step in enabled
+        and run.current_step not in completed
+        and total_items > 0
+    ):
+        completed_units += current_item / total_items
+    percent = round(100 * completed_units / len(enabled)) if enabled else 100
+    percent = 100 if run.status == "completed" else min(99, percent)
+    return {
+        "percent": percent,
+        "enabled_steps": enabled,
+        "completed_steps": completed,
+        "current_item": current_item,
+        "total_items": total_items,
+    }
+
+
+def _set_progress(
+    db: Session,
+    run_id: int,
+    step: str,
+    message: str,
+    current_item: int = 0,
+    total_items: int = 0,
+) -> None:
     run = db.get(DocumentAnalysisRun, run_id)
     if run is None:
         return
@@ -275,11 +350,41 @@ def _set_progress(db: Session, run_id: int, step: str, message: str) -> None:
     run.current_step = step
     run.progress_message = message
     run.updated_at = utcnow()
+    result = dict(run.result or {})
+    progress = dict(result.get("progress", {}))
+    progress.update({"current_item": current_item, "total_items": total_items})
+    run.result = {**result, "progress": _progress_snapshot(run, progress)}
     document = db.get(NormativeDocument, run.document_id)
     if document is not None:
         document.analysis_status = "running"
         document.analysis_message = message
     db.commit()
+
+
+def _complete_step(db: Session, run: DocumentAnalysisRun, step: str) -> None:
+    result = dict(run.result or {})
+    progress = dict(result.get("progress", {}))
+    completed = set(progress.get("completed_steps", []))
+    completed.add(step)
+    progress["completed_steps"] = [
+        item for item in _enabled_steps(run) if item in completed
+    ]
+    progress["current_item"] = int(progress.get("total_items", 0) or 0)
+    run.result = {**result, "progress": _progress_snapshot(run, progress)}
+    run.updated_at = utcnow()
+    db.commit()
+
+
+def _node_with_progress(step, node):
+    def tracked(state: Stage2AnalysisState) -> dict[str, Any]:
+        result = node(state)
+        with SessionLocal() as db:
+            run = db.get(DocumentAnalysisRun, int(state["run_id"]))
+            if run is not None:
+                _complete_step(db, run, step)
+        return result
+
+    return tracked
 
 
 def _project_context(db: Session, project_id: int) -> str:
@@ -311,8 +416,23 @@ def _document_context(document: NormativeDocument) -> str:
     )
 
 
-def _metadata_user_prompt(document: NormativeDocument, text: str) -> str:
+def _metadata_user_prompt(
+    document: NormativeDocument,
+    text: str,
+    parsed_document: ParsedDocument | None = None,
+) -> str:
     excerpt = text[:MAX_METADATA_TEXT_CHARS]
+    if parsed_document is not None and len(text) > MAX_METADATA_TEXT_CHARS:
+        headings = "\n".join(
+            block.text
+            for block in parsed_document.blocks
+            if block.kind in ("title", "heading")
+        )[:5000]
+        excerpt = (
+            f"Заголовки документа:\n{headings}\n\n"
+            f"Начало документа:\n{text[:20000]}\n\n"
+            f"Концовка документа:\n{text[-5000:]}"
+        )
     return (
         "Определи реквизиты документа по приведённому тексту.\n\n"
         f"Файл: {document.source_file_name or document.title or 'без имени'}.\n"
@@ -322,7 +442,10 @@ def _metadata_user_prompt(document: NormativeDocument, text: str) -> str:
 
 
 def _prepare_requirement_draft(
-    draft: RequirementDraft, document: NormativeDocument, run_id: int
+    draft: RequirementDraft,
+    document: NormativeDocument,
+    run_id: int,
+    blocks: dict[str, DocumentBlock] | None = None,
 ) -> tuple[dict[str, Any] | None, list[str]]:
     warnings: list[str] = []
     raw_category = _clean_text(draft.category)
@@ -352,9 +475,28 @@ def _prepare_requirement_draft(
         processing_result = "function_created"
     elif requirement_type == "organization" and org_details:
         processing_result = "organization_created"
+
+    block_map = blocks or {}
+    source_block = block_map.get(_clean_text(draft.source_block))
+    if source_block is None and len(block_map) == 1:
+        source_block = next(iter(block_map.values()))
+    source_point = _clean_text(draft.source_point)
+    details: dict[str, Any] = {"source": "llm", "llm_run_id": run_id}
+    if source_block is not None:
+        details["source_block"] = source_block.block_id
+        if source_block.source_ref:
+            details["source_ref"] = source_block.source_ref
+        if source_block.page is not None:
+            details["source_page"] = source_block.page
+            if not source_point:
+                source_point = f"стр. {source_block.page}"
+        if source_block.heading_path:
+            details["source_heading_path"] = source_block.heading_path
+        if source_block.bbox:
+            details["source_bbox"] = source_block.bbox
     data = {
         "source_edition": document.edition or "",
-        "source_point": _clean_text(draft.source_point),
+        "source_point": source_point,
         "modality": _clean_text(draft.modality),
         "addressee": _clean_text(draft.addressee),
         "action": action,
@@ -367,7 +509,7 @@ def _prepare_requirement_draft(
         "function_agent": function_agent,
         "org_details": org_details,
         "candidate_attributes": _normalize_string_list(draft.candidate_attributes),
-        "details": {"source": "llm", "llm_run_id": run_id},
+        "details": details,
         "notes": _clean_text(draft.notes),
     }
     return data, warnings
@@ -401,7 +543,9 @@ def metadata_node(state: Stage2AnalysisState) -> dict[str, Any]:
             metadata = invoke_json(
                 config,
                 METADATA_SYSTEM_PROMPT,
-                _metadata_user_prompt(document, state.get("text", "")),
+                _metadata_user_prompt(
+                    document, state.get("text", ""), state.get("parsed_document")
+                ),
                 DocumentMetadataDraft,
             )
         except Exception as exc:
@@ -445,6 +589,7 @@ def requirements_node(state: Stage2AnalysisState) -> dict[str, Any]:
     warnings = list(state.get("warnings", []))
     counts = dict(state.get("counts", {}))
     text = state.get("text", "")
+    parsed_document = state.get("parsed_document") or parsed_document_from_text(text)
     with SessionLocal() as db:
         run = db.get(DocumentAnalysisRun, run_id)
         if run is None:
@@ -455,14 +600,11 @@ def requirements_node(state: Stage2AnalysisState) -> dict[str, Any]:
         config = get_llm_config()
         if config is None:
             raise LlmError("LLM не настроена: задайте LLM_ENDPOINT, LLM_MODEL и LLM_API_KEY в файле .env")
-        chunks = _split_text(text)
-        if len(chunks) == 0:
+        groups = _split_document(parsed_document)
+        if not groups:
             warnings.append("Текст документа пуст, требования не выделены")
             counts["requirements"] = 0
             return {"warnings": warnings, "counts": counts}
-        max_chunks = max(1, int(get_settings().llm_max_chunks))
-        if len(chunks) >= max_chunks:
-            warnings.append(f"Обработаны первые {max_chunks} фрагментов документа")
         existing = (
             db.query(NormativeRequirement)
             .filter(
@@ -476,28 +618,35 @@ def requirements_node(state: Stage2AnalysisState) -> dict[str, Any]:
             for item in existing
         }
         created = 0
-        for index, chunk in enumerate(chunks, start=1):
+        for index, group in enumerate(groups, start=1):
             _set_progress(
                 db,
                 run_id,
                 "requirements",
-                f"Выделение требований: фрагмент {index} из {len(chunks)}...",
+                f"Выделение требований: группа {index} из {len(groups)}...",
+                current_item=index - 1,
+                total_items=len(groups),
             )
+            group_text = "\n\n".join(block.render() for block in group)
             user_prompt = (
                 f"{_project_context(db, run.project_id)}\n\n"
                 f"{_document_context(document)}\n\n"
-                f"Фрагмент {index} из {len(chunks)}. Извлеки элементарные требования:\n\n{chunk}"
+                f"Группа {index} из {len(groups)}. Ниже логические блоки документа с метаданными источника. "
+                f"Извлеки элементарные требования:\n\n{group_text}"
             )
             try:
                 extraction = invoke_json(
                     config, REQUIREMENTS_SYSTEM_PROMPT, user_prompt, RequirementExtraction
                 )
             except Exception as exc:
-                warnings.append(f"Фрагмент {index}: требования не выделены: {exc}")
+                warnings.append(f"Группа {index}: требования не выделены: {exc}")
                 continue
             assert isinstance(extraction, RequirementExtraction)
+            block_map = {block.block_id: block for block in group}
             for draft in extraction.requirements:
-                data, draft_warnings = _prepare_requirement_draft(draft, document, run_id)
+                data, draft_warnings = _prepare_requirement_draft(
+                    draft, document, run_id, blocks=block_map
+                )
                 warnings.extend(draft_warnings)
                 if data is None:
                     continue
@@ -592,6 +741,8 @@ def double_coding_node(state: Stage2AnalysisState) -> dict[str, Any]:
                 run_id,
                 "double_coding",
                 f"Двойное кодирование: пакет {batch_number} из {total_batches}...",
+                current_item=batch_number - 1,
+                total_items=total_batches,
             )
             prompt = _coding_user_prompt(db, run.project_id, batch)
             try:
@@ -736,6 +887,8 @@ def statements_node(state: Stage2AnalysisState) -> dict[str, Any]:
                 run_id,
                 "statements",
                 f"Утверждения ОЭП: пакет {batch_number} из {total_batches}...",
+                current_item=batch_number - 1,
+                total_items=total_batches,
             )
             prompt = _statements_user_prompt(
                 db, run.project_id, document, parameters, batch
@@ -867,6 +1020,8 @@ def gaps_node(state: Stage2AnalysisState) -> dict[str, Any]:
                 run_id,
                 "gaps",
                 f"Пробелы и допущения: пакет {batch_number} из {total_batches}...",
+                current_item=batch_number - 1,
+                total_items=total_batches,
             )
             prompt = _gaps_user_prompt(db, run.project_id, document, batch)
             try:
@@ -926,11 +1081,11 @@ def _next_step(options: dict[str, bool], current: str | None) -> str:
 def build_stage2_analysis_graph():
     """Собирает граф LangGraph автоматического анализа документа этапа 2."""
     graph = StateGraph(Stage2AnalysisState)
-    graph.add_node("metadata", metadata_node)
-    graph.add_node("requirements", requirements_node)
-    graph.add_node("double_coding", double_coding_node)
-    graph.add_node("statements", statements_node)
-    graph.add_node("gaps", gaps_node)
+    graph.add_node("metadata", _node_with_progress("metadata", metadata_node))
+    graph.add_node("requirements", _node_with_progress("requirements", requirements_node))
+    graph.add_node("double_coding", _node_with_progress("double_coding", double_coding_node))
+    graph.add_node("statements", _node_with_progress("statements", statements_node))
+    graph.add_node("gaps", _node_with_progress("gaps", gaps_node))
     routes = {step: step for step in STEPS}
     routes[END] = END
     graph.add_conditional_edges(
@@ -980,7 +1135,9 @@ def run_stage2_analysis(run_id: int) -> None:
         run.status = "running"
         run.started_at = now
         run.updated_at = now
+        run.current_step = "processing"
         run.progress_message = "Подготовка текста документа..."
+        run.result = {"progress": _progress_snapshot(run, {})}
         if document is not None:
             document.analysis_status = "running"
             document.analysis_message = "Подготовка текста документа..."
@@ -997,7 +1154,7 @@ def run_stage2_analysis(run_id: int) -> None:
                 document.updated_at = utcnow()
                 db.commit()
                 raise LlmError("К документу не прикреплён файл")
-            text = ensure_extracted_text(db, document)
+            parsed_document = ensure_extracted_document(db, document)
             db.commit()
             config = get_llm_config()
             if config is None:
@@ -1009,7 +1166,8 @@ def run_stage2_analysis(run_id: int) -> None:
                 "project_id": run.project_id,
                 "document_id": run.document_id,
                 "options": _normalize_options(run.options),
-                "text": text,
+                "text": parsed_document.text,
+                "parsed_document": parsed_document,
                 "warnings": [],
                 "counts": {},
             }
@@ -1052,6 +1210,9 @@ def run_stage2_analysis(run_id: int) -> None:
         run.result = {
             "counts": final_state.get("counts", {}),
             "warnings": final_state.get("warnings", []),
+            "progress": _progress_snapshot(
+                run, {"completed_steps": _enabled_steps(run)}
+            ),
         }
         run.error = ""
         run.finished_at = now

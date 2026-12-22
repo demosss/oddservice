@@ -3,11 +3,13 @@ from sqlalchemy.orm import Session
 from app.db.base import utcnow
 from app.db.models import NormativeDocument
 from app.db.session import SessionLocal
+from app.services.document_blocks import ParsedDocument
 from app.services.document_parser import (
     DocumentParseError,
-    extract_text_from_stored_file,
-    read_extracted_text,
-    write_extracted_text,
+    extract_document_from_stored_file,
+    extracted_blocks_relative_path,
+    read_extracted_blocks,
+    write_extracted_document,
 )
 
 PROCESSING_NOT_STARTED = "not_started"
@@ -41,8 +43,8 @@ def process_document(document_id: int) -> None:
             db, document, PROCESSING_RUNNING, "Извлечение текста документа..."
         )
         try:
-            text = extract_text_from_stored_file(document.source_file_path)
-            extracted_path = write_extracted_text(document.source_file_path, text)
+            parsed = extract_document_from_stored_file(document.source_file_path)
+            extracted_path = write_extracted_document(document.source_file_path, parsed)
             document.extracted_text_path = extracted_path
             _set_processing(
                 db, document, PROCESSING_COMPLETED, "Текст документа извлечён"
@@ -67,25 +69,29 @@ def fail_document_processing(document_id: int, message: str) -> None:
         _set_processing(db, document, PROCESSING_FAILED, message)
 
 
-def ensure_extracted_text(db: Session, document: NormativeDocument) -> str:
-    """Возвращает текст документа из кэша или извлекает его и сохраняет кэш."""
-    if document.extracted_text_path:
-        cached = read_extracted_text(document.extracted_text_path)
-        if cached:
-            if document.processing_status != PROCESSING_COMPLETED:
-                document.processing_status = PROCESSING_COMPLETED
-                document.processing_message = "Текст документа извлечён"
-                document.updated_at = utcnow()
-            return cached
+def ensure_extracted_document(db: Session, document: NormativeDocument) -> ParsedDocument:
     if not document.source_file_path:
         raise DocumentParseError("К документу не прикреплён файл")
-    text = extract_text_from_stored_file(document.source_file_path)
-    extracted_path = write_extracted_text(document.source_file_path, text)
+    blocks_path = extracted_blocks_relative_path(document.source_file_path)
+    cached = read_extracted_blocks(blocks_path)
+    if cached is not None:
+        if document.processing_status != PROCESSING_COMPLETED:
+            document.processing_status = PROCESSING_COMPLETED
+            document.processing_message = "Текст документа извлечён"
+            document.updated_at = utcnow()
+        return cached
+
+    parsed = extract_document_from_stored_file(document.source_file_path)
+    extracted_path = write_extracted_document(document.source_file_path, parsed)
     document.extracted_text_path = extracted_path
     document.processing_status = PROCESSING_COMPLETED
     document.processing_message = "Текст документа извлечён"
     document.updated_at = utcnow()
-    return text
+    return parsed
+
+
+def ensure_extracted_text(db: Session, document: NormativeDocument) -> str:
+    return ensure_extracted_document(db, document).text
 
 
 __all__ = [
@@ -94,6 +100,7 @@ __all__ = [
     "PROCESSING_NOT_STARTED",
     "PROCESSING_PENDING",
     "PROCESSING_RUNNING",
+    "ensure_extracted_document",
     "ensure_extracted_text",
     "fail_document_processing",
     "process_document",

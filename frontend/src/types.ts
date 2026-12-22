@@ -482,6 +482,13 @@ export interface DocumentAnalysisRun {
   result: {
     counts?: Record<string, number>
     warnings?: string[]
+    progress?: {
+      percent: number
+      enabled_steps: string[]
+      completed_steps: string[]
+      current_item: number
+      total_items: number
+    }
   }
   error: string
   created_at: string
@@ -1249,6 +1256,8 @@ export interface Stage4Summary {
     b_min_mbps: number
     eta_min: number
   }
+  fo_violations: FoCell[]
+  workload: WorkloadSummary
   metrics: {
     functions_count: number
     critical_functions_count: number
@@ -1260,5 +1269,561 @@ export interface Stage4Summary {
     parameters_count: number
     significant_parameters_count: number
     measurement_complete_count: number
+    fo_cells_count?: number
+    fo_violations_count?: number
+    workload_phases_count?: number
+    external_systems_count?: number
+    operation_modes_count?: number
+    expert_reviews_count?: number
+    open_reviews_count?: number
   }
+}
+
+export type FoViolationCode = 'Ф1' | 'Ф2' | 'Ф3' | 'Ф4' | 'Ф5' | 'Ф6' | 'Ф7'
+export type DaValue = 'DA0' | 'DA1' | 'DA3'
+export type ExternalSystemRole = 'boundary' | 'degradation_event'
+export type Stage4ReviewStatus = 'open' | 'closed'
+export type Stage4ReviewType =
+  | 'completeness'
+  | 'realism'
+  | 'normative'
+  | 'methodology'
+  | 'other'
+
+export interface FoCell {
+  id: number
+  project_id: number
+  function_code: string
+  phase_code: string
+  agent: Stage4Agent | ''
+  agent_label: string
+  mode: Stage4FunctionMode | ''
+  backup_agent: string
+  max_norm_mode: Stage4FunctionMode | null
+  violation_code: FoViolationCode | null
+  violation_label: string | null
+  correction: string
+  lnrn: string
+  da: DaValue | null
+  da_label: string | null
+  notes: string
+  is_stale: boolean
+  codes: string[]
+  messages: string[]
+  updated_at?: string | null
+}
+
+export interface FoViolation {
+  function_code: string
+  phase_code: string
+  codes: string[]
+  messages: string[]
+}
+
+export interface FoValidateResult {
+  violations: FoViolation[]
+  ok: boolean
+}
+
+export interface WorkloadPhase {
+  id: number
+  project_id: number
+  phase_code: string
+  t_hours: number
+  responsible_post: string
+  f6_mode: Stage4FunctionMode
+  omega: number | null
+  omega_effective: number
+  t_omega: number
+  tau_hours: number
+  notes: string
+}
+
+export interface WorkloadRow {
+  id?: number
+  phase_code: string
+  t_hours: number
+  responsible_post: string
+  f6_mode: Stage4FunctionMode
+  omega: number
+  omega_explicit?: boolean
+  t_omega: number
+  tau_hours: number
+  notes: string
+}
+
+export interface WorkloadSettings {
+  p: number
+  q: number
+  N: number
+  T: number
+  w_star: number
+  p_star: number
+  discrete_tasks: number[]
+  dispatch_schedule: string
+}
+
+export interface WorkloadSummary {
+  phases: WorkloadRow[]
+  T: number
+  sum_t_omega: number
+  sum_tau: number
+  discrete_tasks: number[]
+  W_bar: number
+  N: number
+  n_w_bar: number
+  N_max: number
+  P: number
+  p: number
+  p_star: number
+  w_star: number
+  q: number
+  rho: number
+  rho_ok: boolean
+  n_w_bar_le_w_star: boolean
+  p_le_p_star: boolean
+  o8_passed: boolean
+  dispatch_allowed: boolean
+  dispatch_schedule: string
+  o8_satisfied: boolean
+  warnings: string[]
+  settings: WorkloadSettings
+}
+
+export interface ExternalSystem {
+  id: number
+  project_id: number
+  name: string
+  functions: string[]
+  phases: string[]
+  condition_expression: ConditionExpression | null
+  pathset_share: number
+  role: ExternalSystemRole
+  role_label: string
+  role_meaning: string
+  notes: string
+}
+
+export interface OperationModeRequirement {
+  id: number
+  project_id: number
+  phase_code: string
+  function_modes: Record<string, Stage4FunctionMode>
+  lnrn: string
+  l_level: number | null
+  r_level: number | null
+  responsible_for_vehicle: string
+  onboard_requirements: string
+  external_requirements: string
+  compliance_norm: string
+  notes: string
+}
+
+export interface Stage4Review {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: Stage4ReviewType
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: Stage4ReviewStatus
+  status_label: string
+  created_at?: string | null
+  closed_at?: string | null
+}
+
+export interface Stage4ApproveResult {
+  stage: string
+  status: string
+  version: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+export interface Stage5Assessment {
+  id: number
+  pair_id: number
+  criterion: 'normative' | 'dynamic' | 'technical' | 'risk'
+  parameter_code: string | null
+  threshold_value: number | null
+  threshold_text: string | null
+  unit: string | null
+  operator: string | null
+  inputs: {
+    thresholds?: Stage5Threshold[]
+    manual_threshold?: number | null
+    recalc?: string | null
+    applicable_statements?: string[]
+    model_code?: string
+    inputs?: Record<string, unknown>
+    [key: string]: unknown
+  }
+  outputs: Stage5DynamicResult | Record<string, unknown>
+  source_ref: string | null
+  status: 'draft' | 'done' | 'needs_parameter'
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage5Threshold {
+  statement_code: string | null
+  requirement_code: string
+  parameter_code: string | null
+  operator: string | null
+  threshold: number | null
+  unit: string | null
+  recalc: string | null
+  implicit_threshold: { name: string; meaning: string; stage: string } | null
+  explanation: string
+  input_parameter_code?: string
+  input_threshold?: number
+}
+
+export interface Stage5Pair {
+  id: number
+  project_id: number
+  code: string
+  function_code: string
+  function_name: string
+  phase_code: string
+  phase_name: string
+  fo_mode: string
+  correction_code: string | null
+  is_critical: boolean
+  priority: number
+  priority_label: string
+  significant_attributes: string[]
+  normative_condition_codes: string[]
+  merged_function_codes: string[]
+  notes: string
+  sort_order: number
+  criteria: {
+    normative: Stage5Assessment | null
+    dynamic: Stage5Assessment | null
+    technical: Stage5Assessment | null
+    risk: Stage5Assessment | null
+  }
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface Stage5GenerateResult {
+  created: number
+  updated: number
+  total: number
+}
+
+export interface Stage5ApplicableStatement {
+  id: number
+  code: string
+  requirement_code: string
+  expression: ConditionExpression
+  modes: string[]
+  scope_functions: string[]
+  scope_phases: string[]
+  boundary_class: string
+  statement_kind: string
+  implicit_thresholds: { name: string; meaning: string; stage: string }[]
+}
+
+export interface Stage5DynamicCheck {
+  code: string
+  label: string
+  passed: boolean | null
+  message: string
+  required_width?: number | null
+}
+
+export interface Stage5DynamicResult {
+  model_code: string
+  stopping_distance: number | null
+  d_required: number | null
+  v_max: number | null
+  v_w: number | null
+  lane_width: number | null
+  beta_drift_deg: number | null
+  lane_ok: boolean | null
+  v_w_ge_v_control_min: boolean | null
+  theta_dyn: number | null
+  checks: Stage5DynamicCheck[]
+  ok: boolean
+  inputs: Record<string, unknown>
+}
+
+export interface Stage5NormativeCriterionResult {
+  assessment: Stage5Assessment
+  applicable_statements: Stage5ApplicableStatement[]
+}
+
+export interface Stage5DynamicCriterionResult {
+  assessment: Stage5Assessment
+  result: Stage5DynamicResult
+}
+
+export interface Stage5DynamicComputeResult {
+  model_code: string
+  result: Stage5DynamicResult
+}
+
+export interface Stage5TechnicalSensor {
+  name: string
+  target_class: string
+  r0: number | null
+  corrections: Record<string, number>
+  range_model: string
+  range_condition: string
+  v_ku: number | null
+  v_oa: number | null
+  approval_phi: string
+  theta_oa_working: number | null
+  r_det: number | null
+  sigma?: number | null
+  l95?: number | null
+  bandwidth?: number | null
+  eta?: number | null
+}
+
+export interface Stage5TechnicalResult {
+  r_det: number | null
+  sensors: Stage5TechnicalSensor[]
+  checks: Stage5DynamicCheck[]
+  theta_technical: number | null
+  theta_oa: number | null
+  v_max: number | null
+  ok: boolean
+  steps: { step: string; label: string; value: number | string | null; unit: string; message: string }[]
+  parameter_code: string
+  unit: string
+  operator: string
+  mode: string
+  model_code: string
+  combine: string
+}
+
+export interface Stage5TechnicalCriterionResult {
+  assessment: Stage5Assessment
+  result: Stage5TechnicalResult
+}
+
+export interface Stage5RiskHazard {
+  name: string
+  severity_class: string
+  threshold_type: 'F_пр' | 'F_нд' | string
+  f0: number | null
+  f0_source: string
+  kappas: { name: string; value: number; source: string }[]
+  kappa_product: number | null
+  kappa_v: number | null
+  v: number | null
+  f_conditions: number | null
+  zone: 'acceptable' | 'alarp' | 'unacceptable' | string
+  zone_label: string
+  v_risk: number | null
+  v_risk_oe: number | null
+  v_risk_oa: number | null
+}
+
+export interface Stage5RiskResult {
+  hazards: Stage5RiskHazard[]
+  theta_risk: number | null
+  theta_oe_risk: number | null
+  theta_oa_risk: number | null
+  f_oa: boolean
+  f_oe: boolean
+  f_pr: number
+  f_nd: number
+  v0: number
+  a0: number
+  for_oa: boolean
+}
+
+export interface Stage5RiskCriterionResult {
+  assessment: Stage5Assessment
+  result: Stage5RiskResult
+}
+
+export interface Stage5BoundaryAttribute {
+  id: number
+  pair_id: number
+  attribute_code: string
+  condition_operator: string
+  unit: string | null
+  theta_norm: number | null
+  theta_dynamic: number | null
+  theta_technical: number | null
+  theta_risk: number | null
+  theta_final: number | null
+  theta_oa: number | null
+  k_star: string | null
+  rounding_step: number
+  sources: {
+    criterion: string
+    label: string
+    value: number | null
+    source_ref: string | null
+    parameter_code: string | null
+    operator: string | null
+    updated_at: string | null
+  }[]
+  oa_condition: {
+    operator?: string
+    thresholds?: { criterion: string; value: number }[]
+    explicit?: number | null
+    value?: number | null
+    nested?: boolean
+  }
+  steps: Record<string, unknown>[]
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage5FinalBoundary {
+  pair_id: number
+  pair_code: string
+  attributes: Stage5BoundaryAttribute[]
+  problems: string[]
+  complete: boolean
+}
+
+export interface Stage5Summary {
+  pairs_count: number
+  normative_count: number
+  dynamic_count: number
+  complete_pairs_count: number
+  technical_count?: number
+  risk_count?: number
+  final_count?: number
+  complete_final_count?: number
+  priority_counts: Record<string, number>
+  priority_labels: Record<string, string>
+  criteria: StageCriterion[]
+  errors: string[]
+  dynamic_model: string
+  dynamic_models: { code: string; label: string }[]
+  dynamic_defaults: Record<string, number | string>
+  final_checks?: Record<string, unknown>[]
+  final_criteria?: StageCriterion[]
+  ooa_count?: number
+  boundary_register_count?: number
+  alignment_count?: number
+  expert_reviews_count?: number
+  open_reviews_count?: number
+  approved?: boolean
+  progress?: {
+    stage: string
+    status: StageProgressStatus
+    version: string | null
+    approved_by_id: number | null
+    approved_at: string | null
+  }
+  ooa_defaults?: Record<string, number>
+  expert_questions?: { code: string; text: string }[]
+}
+
+export interface Stage5Ooa {
+  id: number | null
+  pair_id: number
+  pair_code: string
+  event_text: string
+  control_config: string
+  ksr_calc: string
+  ksr_sec: number | null
+  mvr_sec: number | null
+  delta_sec: number | null
+  transfer_time_sec: number | null
+  ooa: boolean
+  mode: string
+  v_lim: number | null
+  inputs: Record<string, unknown>
+  notes: string
+  updated_at: string | null
+  recommended_mode: string
+  mvr_plus_delta_sec: number | null
+  defaults: Record<string, number>
+}
+
+export interface Stage5BoundaryRegisterEntry {
+  id: number
+  pair_id: number
+  attribute_code: string
+  condition_operator: string
+  theta_star: number | null
+  k_star: string | null
+  boundary_class: string
+  buffer_beta: number | null
+  theta_pred: number | null
+  hysteresis_h: number | null
+  theta_return: number | null
+  strategy: string
+  control_method: string
+  measure: string
+  observability_ok: boolean
+  traceability: {
+    norm?: string
+    calculation?: string
+    classification_version?: string
+    sigma_a?: number
+    beta_formula?: string
+    [key: string]: unknown
+  }
+  unit: string | null
+  notes: string
+  updated_at: string | null
+  hysteresis_min: number | null
+  hysteresis_ok: boolean | null
+}
+
+export interface Stage5Alignment {
+  pair_id: number
+  pair_code: string
+  fo_mode: string
+  boundary_mode: string | null
+  ooa: boolean | null
+  ksr_sec: number | null
+  mvr_plus_delta_sec: number | null
+  has_discrepancy: boolean
+  discrepancy: string
+  recommended_decision: string
+  recommended_target_stage: string
+  decision: string
+  conditions: string
+  target_stage: string
+  done: boolean
+  notes: string
+  aligned: boolean
+  saved: boolean
+  updated_at: string | null
+}
+
+export interface Stage5Review {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: string
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: 'open' | 'closed'
+  status_label: string
+  created_at?: string | null
+  closed_at?: string | null
+}
+
+export interface Stage5ApproveResult {
+  stage: string
+  status: string
+  version: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
 }

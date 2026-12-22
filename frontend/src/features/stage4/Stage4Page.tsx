@@ -12,20 +12,40 @@ import { cn } from '@/lib/utils'
 import type { Stage4Summary, TransportProfile } from '@/types'
 
 import { ControlStructureTab } from './ControlStructureTab'
+import { CriteriaTab } from './CriteriaTab'
 import { ElementsPathsTab } from './ElementsPathsTab'
+import { ExpertReviewTab } from './ExpertReviewTab'
+import { ExternalSystemsTab } from './ExternalSystemsTab'
+import { FoMatrixTab } from './FoMatrixTab'
 import { FunctionsTab } from './FunctionsTab'
 import { MeasurementTab } from './MeasurementTab'
+import { OperationModesTab } from './OperationModesTab'
+import { WorkloadTab } from './WorkloadTab'
 import { STAGE4_STATUS_LABELS } from './stage4'
 
-type TabKey = 'functions' | 'elements' | 'control' | 'measurement'
+type TabKey =
+  | 'functions'
+  | 'elements'
+  | 'control'
+  | 'measurement'
+  | 'fo'
+  | 'workload'
+  | 'external'
+  | 'operation'
+  | 'reviews'
+  | 'criteria'
 
 const EDIT_ROLES = ['owner', 'manager', 'analyst']
+const CONTRIBUTE_ROLES = ['owner', 'manager', 'analyst', 'expert', 'reviewer']
+const MANAGE_ROLES = ['owner', 'manager']
 
 export function Stage4Page() {
   const project = useProject()
   const projectId = project.id
   const [tab, setTab] = useState<TabKey>('functions')
   const canEdit = EDIT_ROLES.includes(project.role)
+  const canContribute = CONTRIBUTE_ROLES.includes(project.role)
+  const canApprove = MANAGE_ROLES.includes(project.role)
 
   const tabs: { key: TabKey; label: string }[] = useMemo(
     () => [
@@ -33,6 +53,12 @@ export function Stage4Page() {
       { key: 'elements', label: 'Элементы и пути' },
       { key: 'control', label: 'Структура управления' },
       { key: 'measurement', label: 'Измерения' },
+      { key: 'fo', label: 'Матрица ФО₀' },
+      { key: 'workload', label: 'Нагрузка оператора' },
+      { key: 'external', label: 'Внешние системы' },
+      { key: 'operation', label: 'Режим эксплуатации' },
+      { key: 'reviews', label: 'Экспертная проверка' },
+      { key: 'criteria', label: 'Критерии' },
     ],
     [],
   )
@@ -77,8 +103,8 @@ export function Stage4Page() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Этап 4. Функции, архитектура, структура управления и измерения"
-        description="Функциональная и физическая архитектура, наборы путей с ЕТО и кратностью r, структура управления и допустимость каналов по фазам, паспорта измерений параметров."
+        title="Этап 4. Функции, архитектура, структура управления, ФО₀ и нагрузка"
+        description="Функциональная и физическая архитектура, наборы путей с ЕТО и кратностью r, структура управления и допустимость каналов по фазам, паспорта измерений, матрица ФО₀, нагрузка оператора, внешние системы и режим эксплуатации."
       >
         <div className="flex flex-wrap items-center gap-2">
           {version ? (
@@ -170,6 +196,27 @@ export function Stage4Page() {
         ) : null}
         {tab === 'measurement' ? (
           <MeasurementTab projectId={projectId} canEdit={canEdit} />
+        ) : null}
+        {tab === 'fo' ? <FoMatrixTab projectId={projectId} canEdit={canEdit} /> : null}
+        {tab === 'workload' ? (
+          <WorkloadTab projectId={projectId} canEdit={canEdit} />
+        ) : null}
+        {tab === 'external' ? (
+          <ExternalSystemsTab projectId={projectId} canEdit={canEdit} />
+        ) : null}
+        {tab === 'operation' ? (
+          <OperationModesTab projectId={projectId} canEdit={canEdit} />
+        ) : null}
+        {tab === 'reviews' ? (
+          <ExpertReviewTab projectId={projectId} canContribute={canContribute} />
+        ) : null}
+        {tab === 'criteria' ? (
+          <CriteriaTab
+            projectId={projectId}
+            canApprove={canApprove}
+            summary={summary}
+            loading={summaryQuery.isLoading}
+          />
         ) : null}
       </div>
 

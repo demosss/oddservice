@@ -26,6 +26,8 @@ export const SETTING_LABELS: Record<string, string> = {
   l_max_ku_sec: 'Предельная задержка l₉₅ для КУ с надзором центра, с',
   b_min_mbps: 'Минимальная пропускная способность b, Мбит/с',
   eta_min: 'Минимальная доступность η',
+  workload_limit_w_star: 'Допустимая средняя нагрузка оператора W*',
+  simultaneous_probability_max: 'Допустимая вероятность одновременных запросов P*',
 }
 
 export function settingLabel(key: string): string {

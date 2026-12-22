@@ -36,26 +36,45 @@ from app.db.models.stage3 import (
 from app.db.models.stage4 import (
     ChannelAdmissibility,
     ControlLink,
+    ExternalSystem,
     Function,
+    FunctionalMappingCell,
+    OperationModeRequirement,
     PathSet,
     SystemElement,
+    WorkloadPhase,
+)
+from app.db.models.stage5 import (
+    BoundaryAttribute,
+    BoundaryPair,
+    BoundaryRegisterEntry,
+    CriterionAssessment,
+    FoAlignment,
+    OoaAssessment,
 )
 from app.db.models.transport_profile import TransportProfile
 from app.db.models.user import User, UserSession
 
 __all__ = [
     "AuditLog",
+    "BoundaryAttribute",
+    "BoundaryPair",
+    "BoundaryRegisterEntry",
     "ChannelAdmissibility",
     "Checklist",
     "ChecklistItem",
     "Classification",
     "ClassificationVersion",
     "ControlLink",
+    "CriterionAssessment",
     "DocumentAnalysisRun",
     "DoubleCodingEntry",
     "ExpertRound",
     "ExpertScore",
+    "ExternalSystem",
+    "FoAlignment",
     "Function",
+    "FunctionalMappingCell",
     "HazardousCondition",
     "NormativeDocument",
     "NormativeGap",
@@ -63,7 +82,9 @@ __all__ = [
     "NormativeRequirement",
     "NormativeStatement",
     "OperationExposure",
+    "OperationModeRequirement",
     "OperationStage",
+    "OoaAssessment",
     "Parameter",
     "PathSet",
     "PhaseHierarchyNode",
@@ -84,4 +105,5 @@ __all__ = [
     "TripPhase",
     "User",
     "UserSession",
+    "WorkloadPhase",
 ]

@@ -8,12 +8,13 @@ x-backend-environment: &backend-environment
   LLM_API_KEY: ${LLM_API_KEY:-}
   LLM_MODEL: ${LLM_MODEL:-}
   LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+  LLM_ENABLE_THINKING: ${LLM_ENABLE_THINKING:-false}
   LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
   LLM_CHUNK_CHARS: ${LLM_CHUNK_CHARS:-12000}
   LLM_CHUNK_OVERLAP: ${LLM_CHUNK_OVERLAP:-500}
-  LLM_MAX_CHUNKS: ${LLM_MAX_CHUNKS:-40}
   DOCUMENT_STORAGE_DIR: /app/data/uploads/documents
   DOCUMENT_MAX_SIZE_MB: ${DOCUMENT_MAX_SIZE_MB:-50}
+  DOCLING_DO_OCR: ${DOCLING_DO_OCR:-false}
   CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-oep}:${RABBITMQ_PASSWORD:-oep_password}@rabbitmq:5672//
   CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
   SMTP_HOST: ${SMTP_HOST:-}
@@ -49,6 +50,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-oep}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-oep_password}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit consumer_timeout ${RABBITMQ_CONSUMER_TIMEOUT_MS:-14400000}"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -61,6 +63,7 @@ services:
   backend:
     build:
       context: ./backend
+      target: backend
     restart: unless-stopped
     depends_on:
       db:
@@ -86,8 +89,9 @@ services:
   worker:
     build:
       context: ./backend
+      target: worker
     restart: unless-stopped
-    entrypoint: ["celery", "-A", "app.core.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    entrypoint: ["celery", "-A", "app.core.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
     depends_on:
       db:
         condition: service_healthy
@@ -98,6 +102,7 @@ services:
     environment: *backend-environment
     volumes:
       - backend_data:/app/data
+      - docling_models:/models
 
   frontend:
     build:
@@ -113,3 +118,4 @@ volumes:
   pgdata:
   backend_data:
   rabbitmq_data:
+  docling_models:

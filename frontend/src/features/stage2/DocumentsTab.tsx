@@ -18,6 +18,7 @@ import type {
   NormativeGroup,
 } from '@/types'
 
+import { DocumentAnalysisProgress } from './DocumentAnalysisProgress'
 import { DocumentDialog } from './DocumentDialog'
 import { DOCUMENT_FILE_ACCEPT, UploadDocumentDialog } from './UploadDocumentDialog'
 import {
@@ -187,7 +188,7 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
                 ? 'muted'
                 : 'secondary'
         return (
-          <div className="max-w-xs space-y-1 text-sm">
+          <div className="max-w-sm space-y-2 text-sm">
             {row.source_file_name ? (
               <p className="break-all">
                 {row.source_file_name}{' '}
@@ -209,7 +210,14 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
               ) : null}
             </div>
             {processingActive ? <Badge variant="secondary">Обработка файла</Badge> : null}
-            {row.analysis_message ? (
+            {active ? (
+              <DocumentAnalysisProgress
+                projectId={projectId}
+                documentId={row.id}
+                enabled={active}
+              />
+            ) : null}
+            {row.analysis_message && !active ? (
               <p className="text-xs text-muted-foreground">{row.analysis_message}</p>
             ) : null}
             {row.processing_status === 'failed' && row.processing_message ? (

@@ -10,6 +10,7 @@ import { Stage1Page } from '@/features/stage1/Stage1Page'
 import { Stage2Page } from '@/features/stage2/Stage2Page'
 import { Stage3Page } from '@/features/stage3/Stage3Page'
 import { Stage4Page } from '@/features/stage4/Stage4Page'
+import { Stage5Page } from '@/features/stage5/Stage5Page'
 import { findStage } from '@/lib/stages'
 
 export function StagePage() {
@@ -41,6 +42,10 @@ export function StagePage() {
 
   if (stage.number === 4) {
     return <Stage4Page />
+  }
+
+  if (stage.number === 5) {
+    return <Stage5Page />
   }
 
   return (

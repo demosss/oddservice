@@ -15,12 +15,13 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = ""
     llm_temperature: float = 0.0
+    llm_enable_thinking: bool = False
     llm_timeout_seconds: float = 120.0
     llm_chunk_chars: int = 12000
     llm_chunk_overlap: int = 500
-    llm_max_chunks: int = 40
     document_storage_dir: str = "./data/uploads/documents"
     document_max_size_mb: int = 50
+    docling_do_ocr: bool = False
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_always_eager: bool = False
     smtp_host: str = ""

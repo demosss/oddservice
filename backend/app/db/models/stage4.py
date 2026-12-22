@@ -87,6 +87,90 @@ class PathSet(Base):
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
 
+class FunctionalMappingCell(Base):
+    __tablename__ = "functional_mapping_cells"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "function_code", "phase_code", name="uq_fo_cell_pair"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    function_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    phase_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    agent: Mapped[str] = mapped_column(String(10), default="A", nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), default="ВЫКЛ", nullable=False)
+    backup_agent: Mapped[str] = mapped_column(String(50), default="", nullable=False)
+    max_norm_mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    violation_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    correction: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    lnrn: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    da: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    is_stale: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class WorkloadPhase(Base):
+    __tablename__ = "workload_phases"
+    __table_args__ = (
+        UniqueConstraint("project_id", "phase_code", name="uq_workload_phase"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    phase_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    t_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    responsible_post: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    f6_mode: Mapped[str] = mapped_column(String(20), default="ВЫКЛ", nullable=False)
+    omega: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tau_hours: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class ExternalSystem(Base):
+    __tablename__ = "external_systems"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    functions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    phases: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    condition_expression: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    pathset_share: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    role: Mapped[str] = mapped_column(String(30), default="degradation_event", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class OperationModeRequirement(Base):
+    __tablename__ = "operation_mode_requirements"
+    __table_args__ = (
+        UniqueConstraint("project_id", "phase_code", name="uq_operation_mode_phase"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    phase_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    function_modes: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    lnrn: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    responsible_for_vehicle: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    onboard_requirements: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    external_requirements: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    compliance_norm: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
 class ControlLink(Base):
     __tablename__ = "control_links"
 
