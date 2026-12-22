@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
 import { formatSettingValue, settingLabel } from '@/lib/settings'
 import {
@@ -60,7 +61,7 @@ export function ProjectSettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Настройки проекта"
-        description="Терминология, параметры процедур и участники проекта. Настройки действуют только в этом проекте."
+        description="Основная информация, терминология, параметры процедур и участники проекта. Настройки действуют только в этом проекте."
       />
 
       {!canEdit ? (
@@ -72,6 +73,8 @@ export function ProjectSettingsPage() {
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <GeneralSettingsCard key={project.updated_at} project={project} canEdit={canEdit} />
 
       <div
         role="tablist"
@@ -121,6 +124,87 @@ export function ProjectSettingsPage() {
         {tab === 'members' ? <MembersTab project={project} canEdit={canEdit} /> : null}
       </div>
     </div>
+  )
+}
+
+function GeneralSettingsCard({ project, canEdit }: { project: ProjectDetail; canEdit: boolean }) {
+  const queryClient = useQueryClient()
+  const [name, setName] = useState(project.name)
+  const [description, setDescription] = useState(project.description)
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: { name: string; description: string }) =>
+      api.patch<ProjectDetail>(`/projects/${project.id}`, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project', project.id] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      toast.success('Основная информация сохранена')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Не удалось сохранить основную информацию'))
+    },
+  })
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const normalizedName = name.trim()
+    if (normalizedName.length < 2) {
+      setValidationError('Укажите название проекта (не менее 2 символов)')
+      return
+    }
+    setValidationError(null)
+    saveMutation.mutate({ name: normalizedName, description: description.trim() })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Основная информация</CardTitle>
+        <CardDescription>Название и описание отображаются на обзоре и в списке проектов.</CardDescription>
+      </CardHeader>
+      <form onSubmit={handleSubmit} noValidate>
+        <CardContent className="space-y-4">
+          {validationError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{validationError}</AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor="project-name">Название проекта</Label>
+            <Input
+              id="project-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={255}
+              disabled={!canEdit}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="project-description">Описание</Label>
+            <Textarea
+              id="project-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Назначение, район эксплуатации, краткая постановка задачи"
+              rows={4}
+              maxLength={5000}
+              disabled={!canEdit}
+            />
+          </div>
+        </CardContent>
+        <CardFooter className="justify-end">
+          <Button type="submit" disabled={!canEdit || saveMutation.isPending}>
+            {saveMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            Сохранить основную информацию
+          </Button>
+        </CardFooter>
+      </form>
+    </Card>
   )
 }
 

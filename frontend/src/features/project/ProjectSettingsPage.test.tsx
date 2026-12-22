@@ -170,10 +170,33 @@ describe('ProjectSettingsPage', () => {
     expect(screen.getByRole('button', { name: 'Удалить участника Владелец' })).toBeDisabled()
   })
 
+  it('сохраняет название и описание проекта', async () => {
+    const user = userEvent.setup()
+    renderPage({ ...makeProject(), description: 'Старое описание' })
+
+    const nameInput = await screen.findByLabelText('Название проекта')
+    const descriptionInput = screen.getByLabelText('Описание')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Новый проект')
+    await user.clear(descriptionInput)
+    await user.type(descriptionInput, 'Описание районов эксплуатации')
+    await user.click(screen.getByRole('button', { name: 'Сохранить основную информацию' }))
+
+    await waitFor(() =>
+      expect(apiMocks.patch).toHaveBeenCalledWith('/projects/1', {
+        name: 'Новый проект',
+        description: 'Описание районов эксплуатации',
+      }),
+    )
+  })
+
   it('блокирует редактирование для роли без прав', async () => {
     renderPage(makeProject('analyst'))
 
     expect(await screen.findByText('Только просмотр')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Название проекта')).toBeDisabled()
+    expect(screen.getByLabelText('Описание')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Сохранить основную информацию' })).toBeDisabled()
     expect(
       await screen.findByLabelText('Переопределение термина Единица эксплуатации'),
     ).toBeDisabled()
