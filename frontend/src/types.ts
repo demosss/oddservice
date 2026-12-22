@@ -713,3 +713,552 @@ export interface Stage2ApproveResult {
   updated_at: string | null
 }
 
+export type HierarchyLevel = 'stage' | 'trip_stage' | 'phase'
+export type PhaseKind = 'regular' | 'auxiliary' | 'emergency'
+export type PlanningLevel = 'strategic' | 'tactical' | 'operational'
+export type IntervalUnit = 'time' | 'distance'
+export type NodeKind = 'place' | 'obstacle' | 'waypoint'
+export type CoverageStatus = 'covered' | 'not_covered' | 'ambiguous'
+export type ReviewStatus = 'open' | 'closed'
+export type ReviewType =
+  | 'missed_condition'
+  | 'missed_situation'
+  | 'mixed_tasks'
+  | 'minor_difference'
+  | 'other'
+
+export interface TodConditionRange {
+  text?: string
+  element?: string
+  value?: string
+  transport_kind?: string
+  source?: string
+  stage2_constraint?: string
+  note?: string
+  [key: string]: unknown
+}
+
+export interface TodDescription {
+  id: number | null
+  project_id: number
+  purpose: string
+  transportations: string
+  points: string
+  schedule: string
+  area: string
+  season_period: string
+  time_of_day: string[]
+  condition_ranges: (string | TodConditionRange)[]
+  tod_prime_notes: string
+  concept_general: string
+  concept_customer: string
+  concept_agreed: boolean
+  notes: string
+  updated_at: string | null
+}
+
+export interface StageFunction {
+  function: string
+  agent: string
+  oe_required: boolean
+  feature: string
+}
+
+export interface OperationStage {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  stage_order: number
+  functions: StageFunction[]
+  notes: string
+}
+
+export interface PhaseHierarchyNode {
+  id: number
+  project_id: number
+  code: string
+  level: HierarchyLevel
+  level_label: string
+  parent_id: number | null
+  name: string
+  interval_start: number | null
+  interval_end: number | null
+  interval_unit: IntervalUnit | null
+  tasks: string
+  phase_kind: PhaseKind
+  phase_kind_label: string
+  planning_level: PlanningLevel
+  planning_level_label: string
+  managed_constraints: string
+  unmanaged_constraints: string
+  sort_order: number
+}
+
+export interface RouteProfileCell {
+  id: number
+  project_id: number
+  cell_number: number
+  start_pos: number
+  end_pos: number
+  factor: string
+  attribute_code: string
+  reference_value: unknown
+  transfer_coefficient: number | null
+  design_value: unknown
+  mandatory_point: boolean
+  source: string
+  source_date: string | null
+  interpolation: boolean
+}
+
+export interface RouteSection {
+  id: number
+  project_id: number
+  code: string
+  section_order: number
+  first_cell: number
+  last_cell: number
+  length: number
+  attributes: Record<string, unknown>
+  mandatory_boundary_points: boolean
+  design_factor: string
+  homogeneous: boolean
+  notes: string
+  updated_at: string | null
+}
+
+export interface SectionAttributeResult {
+  categorical?: boolean
+  min?: number
+  max?: number
+  range?: number
+  tolerance?: number
+  ratio?: number
+  categorical_constant?: boolean
+  value?: unknown
+  ok?: boolean
+}
+
+export interface SectionHomogeneity {
+  code: string
+  first_cell: number
+  last_cell: number
+  length: number
+  design_factor: string
+  mandatory_boundary_points: boolean
+  attributes: Record<string, SectionAttributeResult>
+  homogeneous: boolean
+  reasons: string[]
+  ratios: Record<string, number | null>
+  categorical: Record<string, boolean>
+}
+
+export interface SectionCoverage {
+  factor: string
+  cell_numbers: number[]
+  covered_cells: number[]
+  uncovered_cells: number[]
+  overlap_cells: number[]
+  extra_cells: number[]
+  ok: boolean
+}
+
+export interface SectionCheckResult {
+  sections: SectionHomogeneity[]
+  k: number
+  k_max: number
+  k_ok: boolean
+  homogeneous_all: boolean
+  coverage: SectionCoverage[]
+  coverage_ok: boolean
+}
+
+export interface RouteGraphNode {
+  id: number
+  project_id: number
+  code: string
+  kind: NodeKind
+  kind_label: string
+  node_type: string
+  name: string
+  attributes: Record<string, unknown>
+  obstacle_basis: string
+  source: string
+  source_date: string | null
+}
+
+export interface RouteGraphEdge {
+  id: number
+  project_id: number
+  code: string
+  from_node_id: number
+  to_node_id: number
+  section_id: number | null
+  edge_type: string
+  attributes: Record<string, unknown>
+  design_factor: string
+  length: number | null
+}
+
+export interface SectionGrouping {
+  id: number
+  project_id: number
+  k: number
+  labels: number[]
+  mean_silhouette: number
+  type_mixing: boolean
+  stability_interval: string
+  selected: boolean
+  details: Record<string, unknown> & {
+    objects?: {
+      index: number
+      code: string
+      type: string
+      cluster: number
+      silhouette: number
+    }[]
+  }
+  created_at: string | null
+}
+
+export interface GroupingVariant {
+  k: number
+  mean_silhouette: number
+  type_mixing: boolean
+  stability_interval: string
+}
+
+export interface GroupingComputeResult {
+  k: number
+  labels: number[]
+  mean_silhouette: number
+  type_mixing: boolean
+  stability_interval: string
+  stability_range: number[]
+  variants: GroupingVariant[]
+  details: Record<string, unknown> & {
+    objects?: {
+      index: number
+      code: string
+      type: string
+      cluster: number
+      silhouette: number
+    }[]
+  }
+  saved: SectionGrouping | null
+}
+
+export interface PhaseParameterRange {
+  parameter_code: string
+  min: number | null
+  max: number | null
+  unit?: string | null
+}
+
+export interface PhaseRangeCalculated {
+  parameter_code: string
+  min: number | null
+  max: number | null
+  margin: number | null
+  unit: string | null
+  calculated_min: number | null
+  calculated_max: number | null
+}
+
+export interface TripPhase {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  phase_order: number
+  is_new_attribute: boolean
+  tasks: string
+  allowed_section_types: string[]
+  allowed_node_types: string[]
+  parameter_ranges: PhaseParameterRange[]
+  parameter_ranges_calculated: PhaseRangeCalculated[]
+  modifiers: string[]
+  normative_conditions: string[]
+  source_group: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface OperationExposure {
+  id: number
+  project_id: number
+  phase_code: string
+  path_share: number
+  time_share: number
+  condition_text: string
+  repeatability: number
+  exposure: number
+  joint_series: boolean
+  source_period: string
+  uncertainty: string
+  notes: string
+}
+
+export interface ExposureCheck {
+  records: OperationExposure[]
+  count: number
+  path_share_sum: number
+  time_share_sum: number
+  path_ok: boolean
+  time_ok: boolean
+  ok: boolean
+  tolerance: number
+  warnings: string[]
+}
+
+export interface StageExpertReview {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: ReviewType
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: ReviewStatus
+  status_label: string
+  created_at: string | null
+  closed_at: string | null
+}
+
+export interface CoverageElement {
+  element_id: number
+  element_code: string
+  element_kind: 'node' | 'edge'
+  kind: string
+  type_value: string
+  name: string
+  phases: string[]
+  phases_count: number
+  status: CoverageStatus
+  status_label: string
+  decision: string
+  decision_label: string
+}
+
+export interface CoverageResult {
+  elements: CoverageElement[]
+  total: number
+  covered: number
+  not_covered: number
+  ambiguous: number
+}
+
+export interface Stage3Summary {
+  progress: StageProgress & { version: string | null }
+  criteria: StageCriterion[]
+  approved: boolean
+  metrics: {
+    factors: string[]
+    profile_cells_count: number
+    sections_count: number
+    homogeneous_sections_count: number
+    k_max: number
+    l_min: number | null
+    delta_s: number | null
+    grouping_omega: number | null
+    stages_count: number
+    hierarchy_count: number
+    nodes_count: number
+    edges_count: number
+    phases_count: number
+    reviews_count: number
+    open_reviews_count: number
+    experts_count: number
+    experts_min: number
+    exposure_count: number
+    selected_grouping: SectionGrouping | null
+  }
+  priorities: {
+    stage2_tod_exclusions: string[]
+  }
+  coverage: CoverageResult
+  exposure: ExposureCheck
+}
+
+export interface Stage3ApproveResult {
+  stage: string
+  status: string
+  version: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+
+export type ExecutorValue = 'Ч' | 'Совм.' | 'А'
+export type Stage4Agent = 'A' | 'R' | 'L' | 'E'
+export type Stage4FunctionMode = 'ВЫКЛ' | 'НУ' | 'КУ' | 'ОА'
+export type Stage4LinkKind = 'control' | 'feedback' | 'organizational'
+export type ControlMethod = 'измерение' | 'прогноз' | 'суррогат' | 'запрет'
+
+export interface ImplementationStages {
+  obtain: ExecutorValue
+  analyze: ExecutorValue
+  decide: ExecutorValue
+  execute: ExecutorValue
+}
+
+export interface Stage4Function {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  tasks: string
+  norm_requirement_code: string | null
+  is_critical: boolean
+  phase_codes: string[]
+  implementation_stages: ImplementationStages
+  supervision: string
+  mode: Stage4FunctionMode
+  depends_on: string[]
+  typical_function: string
+  notes: string
+  sort_order: number
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface SystemElement {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  kind: string
+  is_external: boolean
+  power_source: string
+  comm_channel: string
+  notes: string
+}
+
+export interface PathSet {
+  id: number
+  project_id: number
+  function_code: string
+  agent: Stage4Agent
+  agent_label: string
+  set_number: number
+  elements: string[]
+  common_element: string
+  redundancy: number
+  stability_method: string
+  designer_requirement: string
+  notes: string
+}
+
+export interface PathSetViolation {
+  function_code: string
+  function_name: string
+  kind: string
+  message: string
+  redundancy?: number | null
+}
+
+export interface PathSetCheckResult {
+  critical_count: number
+  violations: PathSetViolation[]
+  ok: boolean
+}
+
+export interface ControlLink {
+  id: number
+  project_id: number
+  number: number
+  kind: Stage4LinkKind
+  kind_label: string
+  from_agent: string
+  to_agent: string
+  content: string
+  channel: string
+  l95_sec: number | null
+  bandwidth_mbps: number | null
+  availability_eta: number | null
+}
+
+export interface ChannelAdmissibility {
+  id: number
+  project_id: number
+  phase_code: string
+  channel: string
+  l95_sec: number | null
+  bandwidth_mbps: number | null
+  availability_eta: number | null
+  nu_from_center_allowed: boolean
+  ku_with_center_supervision_allowed: boolean
+  backup_channel: string
+  notes: string
+}
+
+export interface MeasurementSources {
+  main: string
+  backup: string[]
+}
+
+export interface MeasurementData {
+  sources?: MeasurementSources
+  accuracy_operating?: string | null
+  update_rate_hz?: number | null
+  latency_sec?: number | null
+  receiver?: string | null
+  forecast_horizon_sec?: number | null
+  surrogate?: string | null
+  control_by_phase?: Record<string, ControlMethod>
+  expansion_measure?: string | null
+  [key: string]: unknown
+}
+
+export interface MeasurementItem {
+  id: number
+  code: string
+  name: string
+  layer_code: string
+  is_significant: boolean
+  measurement: MeasurementData
+  missing: string[]
+  missing_labels: string[]
+  complete: boolean
+}
+
+export interface MeasurementGap {
+  parameter_id: number
+  parameter_code: string
+  parameter_name: string
+  missing: string[]
+  labels: string[]
+  message: string
+}
+
+export interface Stage4Summary {
+  progress: StageProgress & { version: string | null }
+  criteria: StageCriterion[]
+  approved: boolean
+  path_set_check: PathSetCheckResult
+  measurement_gaps: MeasurementGap[]
+  thresholds: {
+    l_max_nu_sec: number
+    l_max_ku_sec: number
+    b_min_mbps: number
+    eta_min: number
+  }
+  metrics: {
+    functions_count: number
+    critical_functions_count: number
+    elements_count: number
+    path_sets_count: number
+    control_links_count: number
+    channel_admissibility_count: number
+    phases_count: number
+    parameters_count: number
+    significant_parameters_count: number
+    measurement_complete_count: number
+  }
+}

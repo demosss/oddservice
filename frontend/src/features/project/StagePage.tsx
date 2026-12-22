@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Stage1Page } from '@/features/stage1/Stage1Page'
 import { Stage2Page } from '@/features/stage2/Stage2Page'
+import { Stage3Page } from '@/features/stage3/Stage3Page'
+import { Stage4Page } from '@/features/stage4/Stage4Page'
 import { findStage } from '@/lib/stages'
 
 export function StagePage() {
@@ -31,6 +33,14 @@ export function StagePage() {
 
   if (stage.number === 2) {
     return <Stage2Page />
+  }
+
+  if (stage.number === 3) {
+    return <Stage3Page />
+  }
+
+  if (stage.number === 4) {
+    return <Stage4Page />
   }
 
   return (

@@ -22,6 +22,10 @@ export const SETTING_LABELS: Record<string, string> = {
   unseen_probability_max: 'Максимальная вероятность ненаблюдённого события',
   sufficiency_episodes_min: 'Минимальное число эпизодов достаточности',
   safety_confidence_target: 'Целевая уверенность в безопасности',
+  l_max_nu_sec: 'Предельная задержка l₉₅ для НУ из центра, с',
+  l_max_ku_sec: 'Предельная задержка l₉₅ для КУ с надзором центра, с',
+  b_min_mbps: 'Минимальная пропускная способность b, Мбит/с',
+  eta_min: 'Минимальная доступность η',
 }
 
 export function settingLabel(key: string): string {

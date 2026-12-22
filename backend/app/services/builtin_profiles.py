@@ -139,6 +139,15 @@ DEFAULT_SETTINGS = {
     "unseen_probability_max": 0.001,
     "sufficiency_episodes_min": 20,
     "safety_confidence_target": 0.8,
+    "l_min": 1000,
+    "delta_s": 250,
+    "k_max": 20,
+    "tolerance_ratio": 0.25,
+    "grouping_omega": 2,
+    "l_max_nu_sec": 2,
+    "l_max_ku_sec": 2,
+    "b_min_mbps": 0.1,
+    "eta_min": 0.95,
 }
 
 

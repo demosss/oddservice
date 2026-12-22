@@ -38,6 +38,15 @@ SETTINGS_SPEC: dict[str, SettingSpec] = {
     "unseen_probability_max": SettingSpec("number", 0, 1),
     "sufficiency_episodes_min": SettingSpec("integer", 1, 100000),
     "safety_confidence_target": SettingSpec("number", 0, 1),
+    "l_min": SettingSpec("number", 0.001, 1000000),
+    "delta_s": SettingSpec("number", 0.001, 1000000),
+    "k_max": SettingSpec("integer", 1, 1000),
+    "tolerance_ratio": SettingSpec("number", 0, 1),
+    "grouping_omega": SettingSpec("number", 1, 100),
+    "l_max_nu_sec": SettingSpec("number", 0.001, 86400),
+    "l_max_ku_sec": SettingSpec("number", 0.001, 86400),
+    "b_min_mbps": SettingSpec("number", 0.001, 1000000),
+    "eta_min": SettingSpec("number", 0, 1),
 }
 
 DEFAULT_SETTINGS_KEYS: tuple[str, ...] = tuple(SETTINGS_SPEC)
