@@ -1,9 +1,15 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
+from app.api.pagination import (
+    DEFAULT_PAGE_LIMIT,
+    MAX_PAGE_LIMIT,
+    set_total_count,
+    slice_page,
+)
 from app.core.roles import CONTRIBUTE_ROLES, EDIT_ROLES, MANAGE_ROLES
 from app.db.base import utcnow
 from app.db.models import (
@@ -116,10 +122,18 @@ def _get_pair(db: Session, pair_id: int, user: User) -> tuple[BoundaryPair, Proj
 
 @router.get("/projects/{project_id}/stage5/pairs", response_model=list[Stage5PairOut])
 def list_pairs(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[Stage5PairOut]:
     project, _ = get_project_access(db, project_id, user)
-    return [Stage5PairOut(**item) for item in pairs_view(db, project.id)]
+    items = [Stage5PairOut(**item) for item in pairs_view(db, project.id)]
+    page, total = slice_page(items, limit, offset)
+    set_total_count(response, total)
+    return page
 
 
 @router.post(

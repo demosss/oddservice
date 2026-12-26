@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -42,6 +43,8 @@ from app.services.stage1 import (
     approve_stage1,
     close_expert_round,
     effective_settings,
+    export_checklist,
+    parse_checklist_import,
     round_parameters,
     stage1_overview,
     validate_hazardous_conditions,
@@ -321,8 +324,14 @@ def create_checklist(
         errors.append("Название контрольного списка не должно превышать 255 символов")
     if not payload.items:
         errors.append("Добавьте хотя бы один пункт контрольного списка")
+    parameter_codes = {
+        row[0]
+        for row in db.query(Parameter.code)
+        .filter(Parameter.classification_id == classification.id)
+        .all()
+    }
     used_numbers: set[int] = set()
-    prepared: list[tuple[int | None, str]] = []
+    prepared: list[dict] = []
     for index, item in enumerate(payload.items, start=1):
         text = item.text.strip()
         if not text:
@@ -336,7 +345,24 @@ def create_checklist(
                 errors.append(f"Номер пункта {number} повторяется")
             else:
                 used_numbers.add(number)
-        prepared.append((number, text))
+        answer = item.answer.strip() if item.answer else None
+        parameter_code = item.parameter_code.strip() if item.parameter_code else None
+        justification = item.justification.strip() if item.justification else None
+        expert = item.expert.strip() if item.expert else None
+        if expert and len(expert) > 255:
+            errors.append(f"Пункт {index}: имя эксперта не должно превышать 255 символов")
+        answer_errors = validate_item_answer(answer, parameter_code, justification, parameter_codes)
+        errors.extend(f"Пункт {index}: {message}" for message in answer_errors)
+        prepared.append(
+            {
+                "number": number,
+                "text": text,
+                "answer": answer,
+                "parameter_code": parameter_code if answer == "covered" else None,
+                "justification": justification if answer == "not_applicable" else None,
+                "expert": expert,
+            }
+        )
     if errors:
         raise _validation_error(errors)
 
@@ -356,7 +382,8 @@ def create_checklist(
     db.add(checklist)
     db.flush()
     next_auto = 1
-    for number, text in prepared:
+    for item in prepared:
+        number = item["number"]
         if number is None:
             while next_auto in used_numbers:
                 next_auto += 1
@@ -366,7 +393,11 @@ def create_checklist(
             ChecklistItem(
                 checklist_id=checklist.id,
                 number=number,
-                text=text,
+                text=item["text"],
+                answer=item["answer"],
+                parameter_code=item["parameter_code"],
+                justification=item["justification"],
+                expert=item["expert"],
             )
         )
     db.flush()
@@ -386,6 +417,48 @@ def create_checklist(
     db.commit()
     db.refresh(checklist)
     return _checklist_out(db, checklist)
+
+
+@router.post(
+    "/classifications/{classification_id}/checklists/import",
+    response_model=ChecklistOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_checklist_route(
+    classification_id: int,
+    payload: dict,
+    db: DbSession,
+    user: CurrentUser,
+) -> ChecklistOut:
+    classification, role = _classification_access(db, classification_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    parameter_codes = {
+        row[0]
+        for row in db.query(Parameter.code)
+        .filter(Parameter.classification_id == classification.id)
+        .all()
+    }
+    prepared, errors = parse_checklist_import(payload, parameter_codes)
+    if errors:
+        raise _validation_error(errors)
+    return create_checklist(
+        classification_id,
+        ChecklistCreate.model_validate(prepared),
+        db,
+        user,
+    )
+
+
+@router.get("/checklists/{checklist_id}/export")
+def export_checklist_route(
+    checklist_id: int, db: DbSession, user: CurrentUser
+) -> JSONResponse:
+    checklist, _ = _get_checklist(db, checklist_id, user)
+    filename = f"checklist_{checklist.id}.json"
+    return JSONResponse(
+        content=export_checklist(db, checklist),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.patch("/checklists/{checklist_id}", response_model=ChecklistOut)

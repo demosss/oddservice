@@ -11,6 +11,11 @@ import { Stage2Page } from '@/features/stage2/Stage2Page'
 import { Stage3Page } from '@/features/stage3/Stage3Page'
 import { Stage4Page } from '@/features/stage4/Stage4Page'
 import { Stage5Page } from '@/features/stage5/Stage5Page'
+import { Stage6Page } from '@/features/stage6/Stage6Page'
+import { Stage7Page } from '@/features/stage7/Stage7Page'
+import { Stage8Page } from '@/features/stage8/Stage8Page'
+import { Stage9Page } from '@/features/stage9/Stage9Page'
+import { Stage10Page } from '@/features/stage10/Stage10Page'
 import { findStage } from '@/lib/stages'
 
 export function StagePage() {
@@ -46,6 +51,26 @@ export function StagePage() {
 
   if (stage.number === 5) {
     return <Stage5Page />
+  }
+
+  if (stage.number === 6) {
+    return <Stage6Page />
+  }
+
+  if (stage.number === 7) {
+    return <Stage7Page />
+  }
+
+  if (stage.number === 8) {
+    return <Stage8Page />
+  }
+
+  if (stage.number === 9) {
+    return <Stage9Page />
+  }
+
+  if (stage.number === 10) {
+    return <Stage10Page />
   }
 
   return (

@@ -235,6 +235,7 @@ class StageExpertReview(Base):
     remark_type: Mapped[str] = mapped_column(String(50), default="", nullable=False)
     action: Mapped[str] = mapped_column(Text, default="", nullable=False)
     return_step: Mapped[str] = mapped_column(String(50), default="", nullable=False)
+    context: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

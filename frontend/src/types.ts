@@ -1827,3 +1827,1596 @@ export interface Stage5ApproveResult {
   approved_at: string | null
   updated_at: string | null
 }
+
+// ---------------------------------------------------------------------------
+// Этап 6. Деградация и отказы
+// ---------------------------------------------------------------------------
+
+export type Stage6Priority = 'high' | 'medium' | 'low'
+
+export interface Stage6Event {
+  id: number
+  project_id: number
+  code: string
+  group: string
+  group_label: string
+  name: string
+  failed_elements: string[]
+  detection_method: string
+  affected_functions: string[]
+  phase_codes: string[]
+  consequence_cascade: string
+  severity_s: number
+  occurrence_o: number
+  detection_d: number
+  rpn: number
+  priority: Stage6Priority
+  priority_label: string
+  nud_type: string | null
+  nud_label: string
+  nud_agent: string | null
+  reaction: string | null
+  reaction_label: string
+  event_class: string | null
+  notes: string
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface Stage6Coverage {
+  path_sets_count: number
+  elements_total: number
+  elements: string[]
+  covered_elements: string[]
+  uncovered_elements: string[]
+  complete: boolean
+  events_count: number
+}
+
+export interface Stage6DegradedCharacteristic {
+  id: number
+  project_id: number
+  state_code: string
+  event_codes: string[]
+  function_code: string
+  remaining_path_set: string
+  range_value: number | null
+  accuracy_value: number | null
+  delay_value: number | null
+  single_sensor_factor: number
+  double_failure_prob: number | null
+  double_failure_common_cause: boolean
+  is_significant: boolean
+  lambda_i: number | null
+  lambda_j: number | null
+  t_operation: number | null
+  p_star: number | null
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage6RodAssessment {
+  id: number
+  project_id: number
+  state_code: string
+  event_codes: string[]
+  function_code: string
+  phase_code: string
+  recalculated_threshold: number | null
+  rule_expression: ConditionExpression | null
+  mode: string
+  ooa_in_rod: boolean
+  boundary_class: string
+  strategy: string
+  rod_empty: boolean
+  monotonicity_ok: boolean | null
+  composition_ok: boolean | null
+  reaction: string
+  reaction_label: string
+  required_fallback: string
+  functioning_functions: string[]
+  requirement_ref: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage6RodCheck {
+  monotonicity_ok: boolean
+  composition_ok: boolean
+  violations: {
+    type?: string
+    state?: string
+    base_state?: string
+    message: string
+  }[]
+  monotonicity_violations: { message: string }[]
+  composition_violations: { message: string }[]
+  states_count: number
+  checked_monotonicity_pairs: number
+  checked_composition_states: number
+}
+
+export interface Stage6RecoveryCondition {
+  id: number
+  project_id: number
+  event_code: string
+  return_condition_text: string
+  t_rec_sec: number
+  hysteresis: number
+  confirmation_who: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage6Detector {
+  id: number
+  project_id: number
+  code: string
+  quantity: string
+  source1_sigma: number
+  source2_sigma: number
+  alpha: number
+  n_consecutive: number
+  tick_sec: number
+  drift_rate: number
+  threshold_value: number
+  detection_time_sec: number
+  drift_at_detection: number
+  width_margin: number | null
+  mvr_sec: number | null
+  delta_sec: number | null
+  mvr_plus_delta_sec: number | null
+  condition_ok: boolean | null
+  width_margin_ok: boolean | null
+  requirement_text: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage6Indicator {
+  id: number
+  project_id: number
+  transition: string
+  intensity_per_hour: number
+  source: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage6MarkovResult {
+  t_end: number
+  lambda?: number | null
+  mu?: number | null
+  nu?: number | null
+  xi?: number | null
+  probabilities: Record<string, number>
+  p0: number | null
+  p1: number | null
+  p2: number | null
+  p3: number | null
+  p_fallback: number | null
+  expected_transitions: number | null
+  probability_sum: number | null
+  formula: string
+}
+
+export interface Stage6Review {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: string
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: 'open' | 'closed'
+  status_label: string
+  created_at?: string | null
+  closed_at?: string | null
+}
+
+export interface Stage6Summary {
+  events_count: number
+  coverage: Stage6Coverage
+  degraded_count: number
+  significant_double_failures: number
+  rod_count: number
+  recovery_count: number
+  detectors_count: number
+  detectors_ok_count: number
+  indicators_count: number
+  criteria: StageCriterion[]
+  rod_check: Stage6RodCheck
+  markov: Stage6MarkovResult | null
+  markov_missing: string[]
+  defaults: Record<string, number>
+  expert_reviews_count: number
+  open_reviews_count: number
+  approved: boolean
+  progress: StageProgress & { version?: string | null }
+  expert_questions: { code: string; text: string }[]
+}
+
+export interface Stage6ApproveResult {
+  stage: string
+  status: string
+  version: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Этап 7. Композиция ПУЭ и передача управления
+// ---------------------------------------------------------------------------
+
+export type Stage7ModeArea = 'ooa' | 'oep_non_ooa' | 'outside_oep'
+
+export interface Stage7PueCell {
+  id: number
+  project_id: number
+  phase_code: string
+  situation_text: string
+  function_code: string
+  agent: string
+  mode_area: Stage7ModeArea
+  mode_area_label: string
+  system_mode: string
+  ksr_system_sec: number | null
+  y1_ok: boolean
+  y2_ok: boolean
+  notes: string
+  updated_at?: string | null
+}
+
+export interface Stage7PueViolation {
+  code: string
+  phase_code: string
+  situation_text: string
+  function_code: string
+  message: string
+}
+
+export interface Stage7PueGroup {
+  phase_code: string
+  situation_text: string
+  system_mode: string
+  ksr_system_sec: number | null
+  y1_ok: boolean
+  y2_ok: boolean
+  functions: { function_code: string; mode_area: string; function_mode: string }[]
+}
+
+export interface Stage7ComposeResult {
+  cells: Stage7PueCell[]
+  violations: Stage7PueViolation[]
+  y1_ok: boolean
+  y2_ok: boolean
+  groups: Stage7PueGroup[]
+  phases_count: number
+  cells_count: number
+}
+
+export interface Stage7TmrModel {
+  beta0: number
+  beta1: number
+  beta2: number
+  beta3: number
+  sigma: number
+  q: number
+  delta_sec: number
+  t_per_sec: number
+  preliminary_mvr_sec: number
+  q_hard: number
+}
+
+export interface Stage7TmrFactors {
+  n_vehicles: number | null
+  notification_type: string | null
+  parallel_task: boolean | string | null
+}
+
+export interface Stage7TmrMeasurement {
+  id: number
+  project_id: number
+  factors: Stage7TmrFactors
+  trials: number
+  median_sec: number | null
+  empirical_quantile_sec: number | null
+  model_mvr_sec: number | null
+  model_mvr_raw_sec: number | null
+  ln_mvr: number | null
+  z_q: number | null
+  x_type: number
+  x_load: number
+  accepted_mvr_sec: number | null
+  delta_sec: number | null
+  preliminary_mvr_sec: number | null
+  exceeds_preliminary: boolean | null
+  q: number
+  notes: string
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface Stage7FallbackState {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  level: 'mrc' | 'emergency' | string
+  level_label: string
+  phase_codes: string[]
+  required_functions: string[]
+  time_to_reach_sec: number | null
+  hold_time_sec: number | null
+  next_on_expiry: string
+  independent_functions_ok: boolean
+  notes: string
+  updated_at?: string | null
+}
+
+export interface Stage7FallbackPhaseCheck {
+  phase_code: string
+  has_mrc: boolean
+  has_emergency: boolean
+  mrc_codes: string[]
+  emergency_codes: string[]
+  independent_functions_ok: boolean
+}
+
+export interface Stage7FallbackCheck {
+  ok: boolean
+  phases: Stage7FallbackPhaseCheck[]
+  violations: { type: string; message: string; phase_code?: string }[]
+  states_count: number
+  events_uncovered: string[]
+}
+
+export interface Stage7Transition {
+  id: number
+  project_id: number
+  number: number
+  from_state: string
+  to_state: string
+  condition_text: string
+  condition_expr: Record<string, unknown> | null
+  timer_name: string
+  min_time_sec: number
+  action: string
+  human_confirmation: boolean
+  automaton_scope: string
+  enabled: boolean
+  notes: string
+  updated_at?: string | null
+}
+
+export interface Stage7TransitionValidation {
+  valid: boolean
+  violations: { type: string; message: string }[]
+  transitions_count: number
+  states: string[]
+}
+
+export interface Stage7KsrStates {
+  states: Record<string, number | null>
+  targets: string[]
+  transitions_count: number
+  formula: string
+}
+
+export interface Stage7RequestPoint {
+  id: number
+  project_id: number
+  boundary_or_state: string
+  pair_id: number | null
+  v: number
+  d_rs: number
+  t_per: number
+  d_req: number | null
+  ksr_sec: number | null
+  mvr_plus_delta_sec: number | null
+  satisfied: boolean | null
+  measure: string
+  notes: string
+  updated_at?: string | null
+}
+
+export interface Stage7RequestPointComputed {
+  v: number
+  mvr_sec: number
+  delta_sec: number
+  mvr_plus_delta_sec: number
+  t_per_sec: number
+  d_rs_m: number
+  reaction_distance_m: number
+  transfer_distance_m: number
+  maneuver_distance_m: number
+  d_req_m: number
+  ksr_sec: number | null
+  satisfied: boolean | null
+  transfer_ok: boolean | null
+  formula: string
+  substitution: string
+}
+
+export interface Stage7FormalCheckReport {
+  id: number
+  project_id: number
+  automaton: string
+  property_code: string
+  property_text: string
+  result: boolean
+  counterexample: string
+  fix: string
+  rechecked: boolean
+  checked_at?: string | null
+  name?: string
+  details?: string
+}
+
+export type Stage7MapMode = 'ОА' | 'КУ' | 'НУ' | 'РС' | '×'
+
+export interface Stage7MapCell {
+  id: number
+  project_id: number
+  condition_key: string
+  start_pos: number
+  end_pos: number
+  length: number
+  phase_code: string
+  section_code: string | null
+  node_code: string | null
+  mode: Stage7MapMode
+  mode_label: string
+  v_lim: number | null
+  request_point: number | null
+  time_sec: number | null
+  created_at: string | null
+}
+
+export interface Stage7OaShare {
+  id: number | null
+  project_id: number
+  condition_key: string
+  has_map: boolean
+  rho_time: number
+  rho_length: number
+  target_rho: number | null
+  target_defined: boolean
+  n_ho: number
+  n_transitions: number
+  meets_target: boolean
+  total_length: number
+  total_time_sec: number
+  cells_count: number
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage7MapSettings {
+  map_cell_size: number
+  target_oa_share: number | null
+  condition_keys: string[]
+  condition_keys_source: 'settings' | 'stage3'
+  l_min: number
+}
+
+export interface Stage7RemovedShort {
+  start: number
+  end: number
+  length: number
+  from_mode: Stage7MapMode
+  to_mode: Stage7MapMode
+}
+
+export interface Stage7KeptShort {
+  start: number
+  end: number
+  length: number
+  mode: Stage7MapMode
+}
+
+export interface Stage7MapBuildResult {
+  condition_key: string
+  cell_size: number
+  l_min: number
+  cells: Stage7MapCell[]
+  share: Stage7OaShare
+  removed_short: Stage7RemovedShort[]
+  kept_short: Stage7KeptShort[]
+  warnings: string[]
+}
+
+export type Stage7KStar = 'normative' | 'dynamic' | 'technical' | 'risk'
+export type Stage7MeasureStatus = 'proposed' | 'accepted' | 'rejected'
+
+export interface Stage7ExpansionMeasure {
+  id: number
+  project_id: number
+  condition_key: string
+  section_label: string
+  k_star: Stage7KStar | ''
+  k_star_label: string
+  measure: string
+  expected_effect: string
+  addressee: string
+  addressee_label: string
+  status: Stage7MeasureStatus
+  status_label: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage7ExpansionSuggestion {
+  condition_key: string
+  section_label: string
+  start: number
+  end: number
+  length: number
+  length_share: number
+  phase_codes: string[]
+  modes: Stage7MapMode[]
+  k_star: Stage7KStar | ''
+  k_star_label: string
+  pair_codes: string[]
+  corrected_functions: string[]
+  measure: string
+  expected_effect: string
+  addressee: string
+  addressee_label: string
+}
+
+export type Stage7RequirementGroup = 'control_center' | 'hmi' | 'communication'
+
+export interface Stage7Requirement {
+  id: number
+  project_id: number
+  number: number
+  group: Stage7RequirementGroup
+  group_label: string
+  requirement: string
+  justification: string
+  comm_quality_level: number | null
+  allowed_phases: string[]
+  alternative: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage7CommLevel {
+  level: number
+  label: string
+  has_rule: boolean
+  source: 'requirements' | 'rod_assessments' | null
+  requirement_numbers: number[]
+  allowed_phases: string[]
+  rod_states: string[]
+}
+
+export interface Stage7CommCheck {
+  ok: boolean
+  levels: Stage7CommLevel[]
+  gaps: number[]
+  messages: string[]
+}
+
+export interface Stage7ExpertQuestion {
+  code: string
+  text: string
+  return_step: string
+}
+
+export interface Stage7Review {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: string
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: 'open' | 'closed'
+  status_label: string
+  created_at: string | null
+  closed_at: string | null
+}
+
+export interface Stage7ApproveResult {
+  stage: string
+  status: string
+  version: string
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+export interface Stage7Summary {
+  pue_cells_count: number
+  y1_ok: boolean
+  y2_ok: boolean
+  tmr_count: number
+  accepted_mvr_sec: number | null
+  mvr_sec: number
+  delta_sec: number
+  mvr_plus_delta_sec: number
+  preliminary_mvr_sec: number
+  fallback_count: number
+  fallback_check: Stage7FallbackCheck
+  transitions_count: number
+  states: string[]
+  ksr_states: Record<string, number | null>
+  request_points_count: number
+  request_points_ok: number
+  formal_checks_count: number
+  formal_checks_passed: number
+  criteria: StageCriterion[]
+  defaults: Record<string, unknown>
+  conditions: Stage7OaShare[]
+  map_cells_count: number
+  expansion_measures_count: number
+  requirements_count: number
+  comm_check: Stage7CommCheck
+  expert_reviews_count: number
+  open_reviews_count: number
+  expert_questions: Stage7ExpertQuestion[]
+  approved: boolean
+  progress: StageProgress & { version?: string | null }
+}
+
+export type Stage8SpecStatus = 'draft' | 'published' | 'pending_approval' | 'archived'
+export type Stage8ChangeKind = 'major' | 'minor' | 'patch'
+export type Stage8AssignmentMethod = 'restrictive' | 'permissive'
+export type Stage8StatementKind =
+  | 'accepting'
+  | 'rejecting'
+  | 'mode_rule'
+  | 'narrowing_rule'
+  | 'fallback_rule'
+  | 'planned_exit'
+export type Stage8SourceType =
+  | 'requirement'
+  | 'statement'
+  | 'boundary'
+  | 'calculation'
+  | 'risk'
+  | 'event'
+  | 'test'
+  | 'fallback'
+
+export interface Stage8SourceRef {
+  type: Stage8SourceType
+  id?: number
+  code?: string
+}
+
+export interface Stage8Statement {
+  id: number
+  specification_id: number
+  pair_id: number | null
+  code: string
+  function_code: string
+  phase_code: string
+  kind: Stage8StatementKind
+  kind_label: string
+  mode: 'ОА' | 'КУ' | null
+  expression: ConditionExpression | null
+  boundary_class: string
+  strategy: string
+  control_method: string
+  source_ref: Stage8SourceRef | null
+  justification: string
+  position: number
+  updated_at: string | null
+}
+
+export interface Stage8Specification {
+  id: number
+  project_id: number
+  version: string
+  ontology_version: string
+  status: Stage8SpecStatus
+  status_label: string
+  assignment_method: Stage8AssignmentMethod
+  assignment_method_label: string
+  change_kind: Stage8ChangeKind
+  change_kind_label: string
+  change_note: string
+  version_rule: string
+  created_by_id: number | null
+  created_by_name: string | null
+  approved_by_id: number | null
+  approved_by_name: string | null
+  created_at: string | null
+  updated_at: string | null
+  published_at: string | null
+  statements_count: number
+  checks_run: boolean
+  checks_passed: boolean
+  checks_current: boolean
+  statements: Stage8Statement[] | null
+}
+
+export interface Stage8SpecificationCreated extends Stage8Specification {
+  warnings: string[]
+}
+
+export interface Stage8Violation {
+  number: number
+  group: string
+  group_label: string
+  scope: number
+  object: string
+  statement_codes: string[]
+  pair: string | null
+  violation: string
+  error_kind: string
+  error_kind_label: string
+  decision: string
+  return_stage: number | null
+  new_version: string | null
+  status: 'open' | 'fixed'
+}
+
+export interface Stage8CheckGroup {
+  group: string
+  label: string
+  scope: number
+  violations_count: number
+  passed: boolean
+}
+
+export interface Stage8KappaPair {
+  pair: string
+  required: number
+  covered: number
+  missing: string[]
+}
+
+export interface Stage8CheckSummary {
+  fingerprint: string
+  specification_version: string
+  ontology_version: string
+  statements_count: number
+  pairs_count: number
+  kappa_spec: number | null
+  kappa_required: number
+  kappa_covered: number
+  kappa_pairs: Stage8KappaPair[]
+  open_count: number
+  fixed_count: number
+  warnings: string[]
+  groups: Stage8CheckGroup[]
+}
+
+export interface Stage8CheckReport {
+  id: number
+  specification_id: number
+  specification_version: string
+  run_at: string | null
+  passed: boolean
+  is_current: boolean
+  results: Stage8Violation[]
+  summary: Stage8CheckSummary
+  created_by_id: number | null
+  created_by_name: string | null
+}
+
+export interface Stage8Summary {
+  has_specification: boolean
+  versions_count: number
+  has_draft: boolean
+  published_version: string | null
+  pending_approval_version: string | null
+  latest_released_version: string | null
+  active_ontology_version: string | null
+  pairs_count: number
+  specification: Stage8Specification | null
+  checks_run: boolean
+  checks_passed: boolean
+  checks_current: boolean
+  violations_count: number
+  kappa_spec: number | null
+  criteria: StageCriterion[]
+  approved: boolean
+  approved_at: string | null
+  version: string | null
+  monitor_count: number
+  recorded_data_count: number
+  views_count: number
+  metrics_count: number
+  measure_effects_count: number
+  measure_effects_paid_back: number
+  approval_remarks_count: number
+  open_approval_remarks: number
+}
+
+export interface Stage8Compare {
+  from_version: string
+  to_version: string
+  ontology_version: string
+  added: string[]
+  removed: string[]
+  changed: { code: string; fields: string[] }[]
+}
+
+export type Stage8ViewType =
+  | 'odd_card'
+  | 'odd_map'
+  | 'traceability_matrix'
+  | 'monitor_config'
+  | 'metrics_report'
+
+export interface Stage8MonitorConfig {
+  id: number
+  project_id: number
+  specification_id: number
+  statement_id: number | null
+  statement_code: string | null
+  statement_kind: string | null
+  statement_kind_label: string | null
+  parameter_code: string
+  source: string
+  error_value: number
+  frequency_hz: number | null
+  fuzzy_support_low: number | null
+  fuzzy_support_high: number | null
+  fuzzy_core_low: number | null
+  fuzzy_core_high: number | null
+  lambda_out: number | null
+  lambda_in: number | null
+  thresholds_valid: boolean | null
+  forecast_horizon_sec: number | null
+  reaction: string
+  request_rule: string
+  tick_sec: number | null
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage8MonitorGenerateResult {
+  created: Stage8MonitorConfig[]
+  skipped: string[]
+  warnings: string[]
+  monitor: Stage8MonitorConfig[]
+}
+
+export interface Stage8RecordedData {
+  id: number
+  project_id: number
+  specification_id: number
+  group: string
+  group_label: string
+  composition: string
+  frequency: string
+  spec_version: string
+  monitor_version: string
+  purpose: string
+  retention: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage8GeneratedView {
+  id: number
+  project_id: number
+  specification_id: number
+  view_type: Stage8ViewType
+  view_type_label: string
+  side: string
+  side_label: string
+  template: string
+  template_version: string
+  spec_version: string
+  generated_at: string | null
+  note: string
+  payload: Record<string, unknown>
+  content_md: string
+}
+
+export interface Stage8Metric {
+  id: number
+  project_id: number
+  specification_id: number
+  specification_version: string | null
+  ontology_version: string | null
+  condition_key: string
+  navigation_share: number
+  oa_length_pct: number
+  oa_time_pct: number
+  n_ho: number
+  max_continuous_oa_sec: number
+  p_x: number
+  expected_metric: number | null
+  expected_n_ho: number | null
+  expected_oa_time_share: number | null
+  exposure: number | null
+  avg_mu: number | null
+  targets: Record<string, unknown>
+  goals_met: boolean
+  condition_goals_met: boolean
+  computed_at: string | null
+  notes: string
+}
+
+export interface Stage8MeasureEffect {
+  id: number
+  project_id: number
+  name: string
+  condition_key: string
+  delta_rho: number
+  t_year_hours: number
+  c_hour: number
+  k_costs: number
+  eta: number | null
+  paid_back: boolean
+  goal_met: boolean
+  determining_criterion: string | null
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage8MeasureEffectInput {
+  name: string
+  condition_key?: string
+  delta_rho: number
+  t_year_hours: number
+  c_hour: number
+  k_costs: number
+  determining_criterion?: string | null
+  notes?: string
+}
+
+export interface Stage8ApprovalRemark {
+  id: number
+  project_id: number
+  stage: string
+  side: string
+  side_label: string
+  view: string
+  view_label: string | null
+  remark: string
+  remark_type: string
+  remark_type_label: string
+  action: string
+  return_step: string
+  status: string
+  status_label: string
+  created_at: string | null
+  closed_at: string | null
+}
+
+export interface Stage8ApprovalRemarkInput {
+  side: string
+  view?: string
+  remark: string
+  remark_type: string
+  action?: string
+  return_step?: string
+  status?: string
+}
+
+export interface Stage8ApproveResult {
+  stage: string
+  status: string
+  version: string
+  specification_id: number | null
+  specification_version: string | null
+  ontology_version: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+export interface Stage8CompareMetrics {
+  ontology_match: boolean
+  from_version: string
+  to_version: string
+  ontology_version: string
+  j_map: number | null
+  j_odd: number | null
+  added: string[]
+  removed: string[]
+  changed: { code: string; fields: string[] }[]
+}
+
+export type Stage9Group = 'inside' | 'buffer' | 'outside'
+export type Stage9Result = 'passed' | 'failed' | 'partial'
+export type Stage9CellStatus = 'passed' | 'partial' | 'failed' | 'not_applicable'
+export type Stage9Level =
+  | 'digital_twin'
+  | 'onboard_stand'
+  | 'model_tests'
+  | 'full_scale'
+  | 'trial_operation'
+export type Stage9Cause =
+  | 'overestimated_boundary'
+  | 'system_defect'
+  | 'model_error'
+  | 'criterion_error'
+  | 'classification_gap'
+  | 'other'
+
+export interface Stage9ScenarioFamily {
+  id: number
+  project_id: number
+  code: string
+  name: string
+  base_situation: string
+  competence: string
+  modifiers: (string | Record<string, unknown>)[]
+  mode: string
+  phase_code: string
+  system_state: string
+  scenario_count: number
+  cell_status: Record<string, Record<string, string>>
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage9BoundaryCheckPoint {
+  id: number
+  project_id: number
+  family_id: number | null
+  boundary_ref: string
+  boundary_class: string
+  theta: number
+  beta: number
+  sigma: number
+  group: Stage9Group
+  group_label: string
+  attribute_value: number
+  expected_reaction: string
+  dynamic_rate: number | null
+  runs: number
+  result: Stage9Result | null
+  result_label: string
+  notes: string
+}
+
+export interface Stage9TestPlanItem {
+  id: number
+  project_id: number
+  family_or_point: string
+  level: Stage9Level
+  level_label: string
+  test_environment: string
+  models_calibration: string
+  tests_count: number
+  due_date: string | null
+  responsible: string
+  notes: string
+}
+
+export interface Stage9TestProtocol {
+  id: number
+  project_id: number
+  scenario: string
+  level: Stage9Level
+  level_label: string
+  zone: Stage9Group
+  zone_label: string
+  success_criterion: string
+  result: Stage9Result
+  result_label: string
+  failure_factor: string
+  quality_metrics: Record<string, unknown>
+  system_version: string
+  spec_version: string
+  statement_code: string | null
+  boundary_ref: string | null
+  notes: string
+  created_at: string | null
+}
+
+export interface Stage9ProtocolStats {
+  total: number
+  passed: number
+  failed: number
+  partial: number
+  success_rate: number
+  by_zone: Record<string, { total: number; passed: number; failed: number; partial: number; success_rate: number }>
+  by_level: Record<string, { total: number; passed: number; failed: number; partial: number; success_rate: number }>
+}
+
+export interface Stage9ChangeLogEntry {
+  id: number
+  project_id: number
+  iteration: number
+  cause: Stage9Cause
+  cause_label: string
+  change_description: string
+  scenarios: unknown[]
+  return_stage: string
+  new_version: string
+  entry_date: string | null
+  notes: string
+}
+
+export interface Stage9OperationalDataCheck {
+  id: number
+  project_id: number
+  condition_cell: string
+  wc: number
+  nc: number
+  trips_in_data: number
+  nc_ge_nmin: boolean
+  required_tests: number
+  targeted_plan: string
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage9CoverageAssessment {
+  id: number
+  project_id: number
+  specification_version: string
+  cov2: number
+  covw: number
+  cov_target: number
+  cov2_ok: boolean
+  covw_ok: boolean
+  n_required: number
+  cl: number
+  p_fail: number
+  mtbf_required_hours: number | null
+  observations_total: number
+  delta_k: number
+  f1: number
+  p_unseen: number
+  p_unseen_max: number
+  converged: boolean
+  sufficient: boolean
+  computed_at: string | null
+}
+
+export interface Stage9BoundaryCoverage {
+  boundary_ref: string
+  groups: string[]
+  has_dynamic: boolean
+  runs: number
+  protocols: number
+  required: number
+  model_confirmed: boolean
+  sufficient: boolean
+}
+
+export interface Stage9CoverageResult {
+  cov2: number
+  covw: number
+  cov_target: number
+  cov2_ok: boolean
+  covw_ok: boolean
+  has_plan: boolean
+  covw_or_plan_ok: boolean
+  nmin: number
+  n_required: number
+  cl: number
+  p_fail: number
+  mtbf_required_hours: number | null
+  applicable_pairs: string[]
+  checked_pairs: string[]
+  uncovered_cells: { condition_cell: string; wc: number; nc: number; targeted_plan: string }[]
+  boundaries: Stage9BoundaryCoverage[]
+  boundaries_ok: boolean
+  sufficient: boolean
+}
+
+export interface Stage9Convergence {
+  delta_k: number
+  f1: number
+  N: number
+  p_unseen: number
+  p_unseen_max: number
+  converged: boolean
+  unseen_situations?: number
+  iterations?: number
+  latest_iteration?: number | null
+}
+
+export interface Stage9CoverageComputeResult {
+  assessment: Stage9CoverageAssessment
+  coverage: Stage9CoverageResult
+  convergence: Stage9Convergence
+}
+
+export interface Stage9Summary {
+  criteria: StageCriterion[]
+  approved: boolean
+  approved_at: string | null
+  approved_by_id: number | null
+  version: string | null
+  families_count: number
+  check_points_count: number
+  plan_items_count: number
+  protocols_count: number
+  protocols_passed: number
+  protocols_failed: number
+  protocols_partial: number
+  success_rate: number
+  change_log_count: number
+  operational_checks_count: number
+  gaps_count: number
+  coverage: Stage9CoverageResult
+  convergence: Stage9Convergence
+  coverage_assessment: Stage9CoverageAssessment | null
+  settings: Record<string, unknown>
+  ml_message: string
+  ml_functions_registered: number
+}
+
+export interface Stage9ApproveResult {
+  stage: string
+  status: string
+  version: string
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+export interface Stage10ArgumentNode {
+  id: number
+  project_id: number
+  code: string
+  node_type: string
+  node_type_label: string
+  statement: string
+  level: number
+  supported_by: string[]
+  in_context_of: string[]
+  aggregation: string
+  aggregation_label: string
+  confidence: number | null
+  confidence_justification: string
+  evidence_class: string | null
+  evidence_class_label: string
+  evidence_ref: unknown
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage10ArgumentViolation {
+  code: string
+  rule: string
+  message: string
+}
+
+export interface Stage10ArgumentChecks {
+  passed: boolean
+  violations: Stage10ArgumentViolation[]
+}
+
+export interface Stage10Confidence {
+  confidences: Record<string, number>
+  c_G0: number
+  c_target: number
+  meets_target: boolean
+}
+
+export interface Stage10Sensitivity {
+  base_c_G0: number
+  c_target: number
+  base_meets_target: boolean
+  uniform_decreases: { decrease: number; c_g0: number }[]
+  classes: { evidence_class: string; label?: string; delta: number; c_g0: number }[]
+  most_influential: string[]
+  max_uniform_decrease: number
+  confidences: Record<string, number>
+}
+
+export interface Stage10EvidenceItem {
+  id: number
+  project_id: number
+  code: string
+  title: string
+  evidence_class: string
+  evidence_class_label: string
+  source_stage: string
+  source_form: string
+  source_ref: unknown
+  confidence: number
+  confidence_justification: string
+  depends_on: string[]
+  notes: string
+}
+
+export interface Stage10EvidenceMatrixRow {
+  goal_code: string | null
+  goal_statement: string
+  evidence_code: string
+  title: string
+  evidence_class: string
+  evidence_class_label: string
+  source_stage: string
+  source_form: string
+  confidence: number | null
+  confidence_justification: string
+  depends_on: string[]
+}
+
+export interface Stage10EvidenceMatrix {
+  rows: Stage10EvidenceMatrixRow[]
+  evidence_count: number
+  goals_without_evidence: string[]
+}
+
+export interface Stage10TraceabilityStatement {
+  statement_id: number
+  code: string
+  function_code: string
+  phase_code: string
+  kind: string
+  mode: string | null
+  parameter_codes: string[]
+  complete: boolean
+  links: Record<string, boolean>
+}
+
+export interface Stage10Traceability {
+  tau_tr: number
+  total: number
+  complete: number
+  specification_id: number | null
+  specification_version: string | null
+  statements: Stage10TraceabilityStatement[]
+}
+
+export interface Stage10GapJustification {
+  id: number
+  project_id: number
+  gap_id: number | null
+  ml_function_code: string | null
+  decision: string
+  decision_label: string
+  criterion: string
+  evidence_ref: unknown
+  argument_node_code: string
+  regulator_agreed: boolean
+  notes: string
+  updated_at: string | null
+}
+
+export interface Stage10SafetyCaseDocument {
+  id: number
+  project_id: number
+  number: number
+  title: string
+  responsible_role: string
+  source_stage: string
+  version: string
+  doc_date: string | null
+  notes: string
+}
+
+export interface Stage10NestingCheck {
+  id: number
+  project_id: number
+  element_type: string
+  element_type_label: string
+  element_code: string
+  key_attributes: Record<string, unknown>
+  approved_parameters: Record<string, unknown>
+  nested: boolean
+  reason: string
+  repeated_stages: string[]
+  notes: string
+}
+
+export interface Stage10NestingEvaluate {
+  nested: boolean
+  manual: boolean
+  reason: string
+  repeated_stages: string[]
+}
+
+export interface Stage10SupervisionAction {
+  id: number
+  project_id: number
+  action: string
+  roles: Record<string, string>
+  notes: string
+  valid: boolean
+}
+
+export interface Stage10StatControl {
+  id: number
+  project_id: number
+  specification_version: string
+  period_label: string
+  lambda0: number
+  t_period: number
+  x_actual: number
+  expected: number
+  ucl: number
+  cusum_c: number
+  k_value: number
+  h_value: number
+  signal: boolean
+  notes: string
+}
+
+export interface Stage10StatControlCompute {
+  expected: number
+  ucl: number
+  cusum_c: number
+  k_value: number
+  h_value: number
+  signal: boolean
+}
+
+export interface Stage10ChangeRecord {
+  id: number
+  project_id: number
+  number: number
+  initiator: string
+  changed_elements: string
+  impact_down: string
+  impact_up: string
+  change_class: string
+  change_class_label: string
+  repeated_stages: string[]
+  repeated_scenarios: string[]
+  version: string
+  regulator_decision: string
+  notes: string
+  created_at: string | null
+}
+
+export interface Stage10Review {
+  id: number
+  project_id: number
+  stage: string
+  expert: string
+  remark: string
+  remark_type: string
+  action: string
+  return_step: string
+  context: string | null
+  status: string
+  created_at: string | null
+  closed_at: string | null
+}
+
+export interface Stage10Summary {
+  criteria: StageCriterion[]
+  approved: boolean
+  approved_at: string | null
+  approved_by_id: number | null
+  version: string | null
+  approved_spec_version: string | null
+  c_target: number
+  argument: {
+    nodes_count: number
+    evidence_count: number
+    violations: Stage10ArgumentViolation[]
+    confidence: Stage10Confidence | null
+    confidence_error: string | null
+    sensitivity: Stage10Sensitivity | null
+  }
+  traceability: Stage10Traceability
+  counts: {
+    gap_justifications: number
+    gaps: number
+    documents: number
+    nesting_checks: number
+    supervision_actions: number
+    stat_control: number
+    change_records: number
+    reviews_total: number
+    reviews_open: number
+  }
+  specification: {
+    id: number | null
+    version: string | null
+    status: string | null
+  }
+}
+
+export interface Stage10ApproveResult {
+  stage: string
+  status: string
+  version: string
+  approved_spec_version: string | null
+  approved_spec_status: string | null
+  criteria: StageCriterion[]
+  snapshot: Record<string, unknown> | null
+  approved_by_id: number | null
+  approved_at: string | null
+  updated_at: string | null
+}
+
+export type StageStatus = 'draft' | 'in_progress' | 'approved'
+
+export interface DashboardStage {
+  stage: number
+  title: string
+  short: string
+  status: StageStatus
+  passed_criteria: number | null
+  total_criteria: number | null
+  approved_at: string | null
+}
+
+export interface ProjectDashboard {
+  project: {
+    id: number
+    name: string
+    description: string
+    status: string
+    transport_profile_id: number
+    transport_profile_code: string
+    transport_profile_name: string
+    owner_id: number
+    owner_name: string | null
+    role: ProjectRole
+    role_label: string
+    members_count: number
+    created_at: string
+    updated_at: string
+  }
+  stages: DashboardStage[]
+  classification: {
+    count: number
+    active: {
+      id: number
+      name: string
+      version: string
+      status: string
+      parameters_count: number
+      significant_count: number
+    } | null
+  }
+  open_feedback: number
+  open_expert_reviews: number
+  pending_specifications: number
+  next_step: { stage: number; title: string; route: string } | null
+}
+
+export interface SearchResult {
+  entity_type: string
+  id: number
+  code: string
+  title: string
+  subtitle: string
+  route: string
+}
+
+export interface TraceabilityRow {
+  statement_code: string
+  pair: string | null
+  function_code: string
+  phase_code: string
+  parameter_codes: string[]
+  norm_ref: string | null
+  boundary_ref: string | null
+  justification: string | null
+  test_refs: string[]
+  evidence_refs: string[]
+  argument_goals: string[]
+  complete: boolean
+}
+
+export interface ChangelogEntry {
+  source: string
+  version: string | null
+  title: string
+  description: string
+  date: string | null
+  user: string | null
+}
+
+export interface ExportRegistryInfo {
+  key: string
+  title: string
+  count: number
+}

@@ -263,6 +263,7 @@ export function StatementsTab({ projectId, canEdit }: StatementsTabProps) {
           <CardContent className="pt-4">
             <DataTable
               data={statements}
+              pageSize={20}
               columns={columns}
               getRowKey={(row) => row.id}
               searchPlaceholder="Поиск по утверждениям…"

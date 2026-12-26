@@ -6,6 +6,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Response,
     UploadFile,
     status,
 )
@@ -14,6 +15,12 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
+from app.api.pagination import (
+    DEFAULT_PAGE_LIMIT,
+    MAX_PAGE_LIMIT,
+    set_total_count,
+    slice_page,
+)
 from app.core.roles import EDIT_ROLES, MANAGE_ROLES
 from app.db.base import utcnow
 from app.db.models import (
@@ -472,13 +479,20 @@ def save_normative_group(
     response_model=list[NormativeDocumentOut],
 )
 def list_documents(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[NormativeDocumentOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(NormativeDocument).filter(NormativeDocument.project_id == project.id)
+    set_total_count(response, query.count())
     documents = (
-        db.query(NormativeDocument)
-        .filter(NormativeDocument.project_id == project.id)
-        .order_by(NormativeDocument.number, NormativeDocument.id)
+        query.order_by(NormativeDocument.number, NormativeDocument.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [NormativeDocumentOut.model_validate(item) for item in documents]
@@ -993,9 +1007,12 @@ def list_requirements(
     project_id: int,
     db: DbSession,
     user: CurrentUser,
+    response: Response,
     category: str | None = Query(default=None),
     requirement_type: str | None = Query(default=None, alias="type"),
     search: str | None = Query(default=None),
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[NormativeRequirementOut]:
     project, _ = get_project_access(db, project_id, user)
     if category is not None and category not in REQUIREMENT_CATEGORIES:
@@ -1043,7 +1060,9 @@ def list_requirements(
                 )
             )
         ]
-    return result
+    set_total_count(response, len(result))
+    page, _ = slice_page(result, limit, offset)
+    return page
 
 
 @router.post(
@@ -1256,15 +1275,17 @@ def add_parameter_from_requirement(
     "/projects/{project_id}/stage2/coding", response_model=list[CodingEntryOut]
 )
 def list_coding_entries(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[CodingEntryOut]:
     project, _ = get_project_access(db, project_id, user)
-    entries = (
-        db.query(DoubleCodingEntry)
-        .filter(DoubleCodingEntry.project_id == project.id)
-        .order_by(DoubleCodingEntry.id)
-        .all()
-    )
+    query = db.query(DoubleCodingEntry).filter(DoubleCodingEntry.project_id == project.id)
+    set_total_count(response, query.count())
+    entries = query.order_by(DoubleCodingEntry.id).offset(offset).limit(limit).all()
     requirement_ids = {entry.requirement_id for entry in entries}
     codes = {
         row[0]: row[1]
@@ -1391,13 +1412,20 @@ def get_completeness(
     response_model=list[NormativeStatementOut],
 )
 def list_statements(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[NormativeStatementOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(NormativeStatement).filter(NormativeStatement.project_id == project.id)
+    set_total_count(response, query.count())
     statements = (
-        db.query(NormativeStatement)
-        .filter(NormativeStatement.project_id == project.id)
-        .order_by(NormativeStatement.code, NormativeStatement.id)
+        query.order_by(NormativeStatement.code, NormativeStatement.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     codes = _requirement_codes(db, project.id)
@@ -1545,13 +1573,19 @@ def delete_statement(statement_id: int, db: DbSession, user: CurrentUser) -> Non
 @router.get(
     "/projects/{project_id}/stage2/gaps", response_model=list[NormativeGapOut]
 )
-def list_gaps(project_id: int, db: DbSession, user: CurrentUser) -> list[NormativeGapOut]:
+def list_gaps(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[NormativeGapOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(NormativeGap).filter(NormativeGap.project_id == project.id)
+    set_total_count(response, query.count())
     gaps = (
-        db.query(NormativeGap)
-        .filter(NormativeGap.project_id == project.id)
-        .order_by(NormativeGap.code, NormativeGap.id)
-        .all()
+        query.order_by(NormativeGap.code, NormativeGap.id).offset(offset).limit(limit).all()
     )
     codes = _requirement_codes(db, project.id)
     return [_gap_out(item, codes.get(item.requirement_id)) for item in gaps]
@@ -1662,14 +1696,18 @@ def delete_gap(gap_id: int, db: DbSession, user: CurrentUser) -> None:
     response_model=list[StakeholderOut],
 )
 def list_stakeholders(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[StakeholderOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(Stakeholder).filter(Stakeholder.project_id == project.id)
+    set_total_count(response, query.count())
     stakeholders = (
-        db.query(Stakeholder)
-        .filter(Stakeholder.project_id == project.id)
-        .order_by(Stakeholder.name, Stakeholder.id)
-        .all()
+        query.order_by(Stakeholder.name, Stakeholder.id).offset(offset).limit(limit).all()
     )
     return [_stakeholder_out(item, project.id) for item in stakeholders]
 

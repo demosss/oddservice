@@ -64,6 +64,10 @@ class ChecklistOut(BaseModel):
 class ChecklistItemIn(BaseModel):
     number: int | None = None
     text: str = ""
+    answer: str | None = None
+    parameter_code: str | None = None
+    justification: str | None = None
+    expert: str | None = None
 
 
 class ChecklistCreate(BaseModel):

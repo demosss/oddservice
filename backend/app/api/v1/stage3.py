@@ -1,9 +1,14 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException, status
+from fastapi import APIRouter, Body, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
+from app.api.pagination import (
+    DEFAULT_PAGE_LIMIT,
+    MAX_PAGE_LIMIT,
+    set_total_count,
+)
 from app.core.roles import EDIT_ROLES, MANAGE_ROLES
 from app.db.base import utcnow
 from app.db.models import (
@@ -660,13 +665,20 @@ def delete_route_profile_cell(cell_id: int, db: DbSession, user: CurrentUser) ->
     "/projects/{project_id}/stage3/sections", response_model=list[RouteSectionOut]
 )
 def list_sections(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[RouteSectionOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(RouteSection).filter(RouteSection.project_id == project.id)
+    set_total_count(response, query.count())
     sections = (
-        db.query(RouteSection)
-        .filter(RouteSection.project_id == project.id)
-        .order_by(RouteSection.section_order, RouteSection.first_cell, RouteSection.id)
+        query.order_by(RouteSection.section_order, RouteSection.first_cell, RouteSection.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [RouteSectionOut(**section_to_dict(item)) for item in sections]
@@ -840,13 +852,20 @@ def check_sections(project_id: int, db: DbSession, user: CurrentUser) -> Section
     "/projects/{project_id}/stage3/route-nodes", response_model=list[RouteGraphNodeOut]
 )
 def list_route_nodes(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[RouteGraphNodeOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(RouteGraphNode).filter(RouteGraphNode.project_id == project.id)
+    set_total_count(response, query.count())
     nodes = (
-        db.query(RouteGraphNode)
-        .filter(RouteGraphNode.project_id == project.id)
-        .order_by(RouteGraphNode.code, RouteGraphNode.id)
+        query.order_by(RouteGraphNode.code, RouteGraphNode.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [RouteGraphNodeOut(**node_to_dict(item)) for item in nodes]
@@ -938,13 +957,20 @@ def delete_route_node(node_id: int, db: DbSession, user: CurrentUser) -> None:
     "/projects/{project_id}/stage3/route-edges", response_model=list[RouteGraphEdgeOut]
 )
 def list_route_edges(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[RouteGraphEdgeOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(RouteGraphEdge).filter(RouteGraphEdge.project_id == project.id)
+    set_total_count(response, query.count())
     edges = (
-        db.query(RouteGraphEdge)
-        .filter(RouteGraphEdge.project_id == project.id)
-        .order_by(RouteGraphEdge.code, RouteGraphEdge.id)
+        query.order_by(RouteGraphEdge.code, RouteGraphEdge.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [RouteGraphEdgeOut(**edge_to_dict(item)) for item in edges]
@@ -1213,12 +1239,21 @@ def compute_section_grouping(
 
 
 @router.get("/projects/{project_id}/stage3/phases", response_model=list[TripPhaseOut])
-def list_phases(project_id: int, db: DbSession, user: CurrentUser) -> list[TripPhaseOut]:
+def list_phases(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[TripPhaseOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(TripPhase).filter(TripPhase.project_id == project.id)
+    set_total_count(response, query.count())
     phases = (
-        db.query(TripPhase)
-        .filter(TripPhase.project_id == project.id)
-        .order_by(TripPhase.phase_order, TripPhase.code, TripPhase.id)
+        query.order_by(TripPhase.phase_order, TripPhase.code, TripPhase.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [TripPhaseOut(**phase_to_dict(item)) for item in phases]
@@ -1407,14 +1442,18 @@ def update_expert_review(
     "/projects/{project_id}/stage3/exposure", response_model=list[OperationExposureOut]
 )
 def list_exposure(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[OperationExposureOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(OperationExposure).filter(OperationExposure.project_id == project.id)
+    set_total_count(response, query.count())
     records = (
-        db.query(OperationExposure)
-        .filter(OperationExposure.project_id == project.id)
-        .order_by(OperationExposure.id)
-        .all()
+        query.order_by(OperationExposure.id).offset(offset).limit(limit).all()
     )
     return [OperationExposureOut(**exposure_to_dict(item)) for item in records]
 

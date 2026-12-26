@@ -12,6 +12,8 @@ export interface ChangePasswordPayload {
 interface AuthContextValue {
   user: User | null
   isLoading: boolean
+  error: unknown
+  retry: () => void
   login: (email: string, password: string) => Promise<User>
   changePassword: (payload: ChangePasswordPayload) => Promise<void>
   logout: () => Promise<void>
@@ -52,15 +54,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutMutation = useMutation({
     mutationFn: () => api.post<void>('/auth/logout'),
     onSuccess: () => {
+      queryClient.clear()
       queryClient.setQueryData(['auth', 'me'], null)
-      queryClient.removeQueries({ queryKey: ['projects'] })
-      queryClient.removeQueries({ queryKey: ['project'] })
     },
   })
 
   const value: AuthContextValue = {
     user: meQuery.data ?? null,
     isLoading: meQuery.isLoading,
+    error: meQuery.isError ? meQuery.error : null,
+    retry: () => {
+      void meQuery.refetch()
+    },
     login: (email, password) => loginMutation.mutateAsync({ email, password }),
     changePassword: (payload) => changePasswordMutation.mutateAsync(payload),
     logout: () => logoutMutation.mutateAsync(),

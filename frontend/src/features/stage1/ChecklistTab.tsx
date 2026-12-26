@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CircleDashed, Loader2, Plus, Save, Trash2 } from 'lucide-react'
+import { CheckCircle2, CircleDashed, Download, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -34,6 +34,17 @@ function parseChecklistItems(text: string): string[] {
     .filter(Boolean)
 }
 
+function downloadJson(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: ChecklistTabProps) {
   const queryClient = useQueryClient()
   const [selectedChecklistId, setSelectedChecklistId] = useState<number | null>(null)
@@ -65,6 +76,7 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
     onChanged()
   }
 
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const createMutation = useMutation({
     mutationFn: (body: { title: string; source: string; items: { text: string }[] }) =>
       api.post<Checklist>(`/classifications/${classificationId}/checklists`, body),
@@ -83,6 +95,46 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
       toast.error(message)
     },
   })
+
+  const importMutation = useMutation({
+    mutationFn: async (file: File) => {
+      let payload: unknown
+      try {
+        payload = JSON.parse(await file.text())
+      } catch {
+        throw new Error('Не удалось прочитать JSON. Проверьте содержимое файла.')
+      }
+      return api.post<Checklist>(`/classifications/${classificationId}/checklists/import`, payload)
+    },
+    onSuccess: (created) => {
+      setFormError(null)
+      setSelectedChecklistId(created.id)
+      toast.success('Контрольный список загружен из JSON')
+      invalidate()
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : 'Не удалось загрузить контрольный список'
+      setFormError(message)
+      toast.error(message)
+    },
+  })
+
+  const handleImportFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) importMutation.mutate(file)
+  }
+
+  const handleExport = async () => {
+    if (!selectedChecklist) return
+    try {
+      const data = await api.get<Record<string, unknown>>(`/checklists/${selectedChecklist.id}/export`)
+      downloadJson(`checklist_${selectedChecklist.id}.json`, data)
+      toast.success('Контрольный список сохранён в JSON')
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Не удалось сохранить контрольный список')
+    }
+  }
 
   const deleteMutation = useMutation({
     mutationFn: (checklistId: number) => api.delete(`/checklists/${checklistId}`),
@@ -163,13 +215,40 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
         </Alert>
       ) : null}
 
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        aria-label="Файл контрольного списка JSON"
+        onChange={handleImportFile}
+        disabled={!canEdit || importMutation.isPending}
+      />
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Добавить контрольный список</CardTitle>
-          <CardDescription>
-            Укажите происхождение списка и пункты. Номера пунктов назначаются автоматически по порядку
-            строк. Строка вида «1. Текст» тоже поддерживается.
-          </CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">Добавить контрольный список</CardTitle>
+              <CardDescription>
+                Укажите происхождение списка и пункты или загрузите готовый файл JSON. Номера пунктов
+                назначаются автоматически по порядку строк. Строка вида «1. Текст» тоже поддерживается.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!canEdit || importMutation.isPending}
+            >
+              {importMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              Загрузить JSON
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="space-y-4">
@@ -254,17 +333,23 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
                   ))}
                 </Select>
                 {selectedChecklist ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeleteTarget(selectedChecklist)}
-                    disabled={!canEdit}
-                    aria-label={`Удалить контрольный список ${selectedChecklist.title}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Удалить
-                  </Button>
+                  <>
+                    <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+                      <Download className="h-4 w-4" />
+                      Сохранить JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteTarget(selectedChecklist)}
+                      disabled={!canEdit}
+                      aria-label={`Удалить контрольный список ${selectedChecklist.title}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Удалить
+                    </Button>
+                  </>
                 ) : null}
               </div>
             ) : null}

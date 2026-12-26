@@ -237,6 +237,7 @@ export function GapsTab({ projectId, canEdit }: GapsTabProps) {
           <CardContent className="pt-4">
             <DataTable
               data={gaps}
+              pageSize={20}
               columns={columns}
               getRowKey={(row) => row.id}
               searchPlaceholder="Поиск по пробелам и допущениям…"

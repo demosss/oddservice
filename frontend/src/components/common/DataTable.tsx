@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,7 @@ export interface DataTableProps<T> {
   toolbar?: ReactNode
   initialSort?: { key: string; direction: SortDirection }
   minWidthClassName?: string
+  pageSize?: number
 }
 
 function compareValues(a: string | number | null | undefined, b: string | number | null | undefined): number {
@@ -48,12 +50,15 @@ export function DataTable<T>({
   toolbar,
   initialSort,
   minWidthClassName = 'min-w-[900px]',
+  pageSize,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<string | null>(initialSort?.key ?? null)
   const [sortDirection, setSortDirection] = useState<SortDirection>(
     initialSort?.direction ?? 'asc',
   )
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(() => Math.max(1, pageSize ?? 20))
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -84,8 +89,17 @@ export function DataTable<T>({
     return copy
   }, [columns, filtered, sortDirection, sortKey])
 
+  const pageCount = Math.max(1, Math.ceil(sorted.length / rowsPerPage))
+  const currentPage = Math.min(page, pageCount)
+  const pageStart = sorted.length ? (currentPage - 1) * rowsPerPage + 1 : 0
+  const pageEnd = Math.min(currentPage * rowsPerPage, sorted.length)
+  const visibleRows = pageSize
+    ? sorted.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
+    : sorted
+
   const handleSort = (column: DataTableColumn<T>) => {
     if (!column.sortValue) return
+    setPage(1)
     if (sortKey === column.key) {
       setSortDirection((previous) => (previous === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -103,7 +117,10 @@ export function DataTable<T>({
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
             placeholder={searchPlaceholder}
             aria-label="Поиск по таблице"
             className="pl-9"
@@ -172,7 +189,7 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : (
-              sorted.map((row) => (
+              visibleRows.map((row) => (
                 <tr
                   key={getRowKey(row)}
                   className={cn(
@@ -192,6 +209,60 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+
+      {pageSize && sorted.length > 0 ? (
+        <nav
+          aria-label="Пагинация таблицы"
+          className="flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-muted-foreground">
+            Показано {pageStart}–{pageEnd} из {sorted.length}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-muted-foreground">
+              Строк на странице
+              <select
+                aria-label="Строк на странице"
+                value={rowsPerPage}
+                onChange={(event) => {
+                  setRowsPerPage(Number(event.target.value))
+                  setPage(1)
+                }}
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+              >
+                {[10, 20, 50, 100].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                Назад
+              </Button>
+              <span className="whitespace-nowrap text-muted-foreground">
+                Страница {currentPage} из {pageCount}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                Вперёд
+              </Button>
+            </div>
+          </div>
+        </nav>
+      ) : null}
     </div>
   )
 }

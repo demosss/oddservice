@@ -141,6 +141,139 @@ def validate_item_answer(
     return errors
 
 
+CHECKLIST_EXPORT_FORMAT = "oep.checklist"
+CHECKLIST_EXPORT_FORMAT_VERSION = 1
+
+
+def export_checklist(db: Session, checklist: Checklist) -> dict:
+    """Формирует переносимое представление контрольного списка без внутренних идентификаторов."""
+    items = (
+        db.query(ChecklistItem)
+        .filter(ChecklistItem.checklist_id == checklist.id)
+        .order_by(ChecklistItem.number, ChecklistItem.id)
+        .all()
+    )
+    return {
+        "format": CHECKLIST_EXPORT_FORMAT,
+        "format_version": CHECKLIST_EXPORT_FORMAT_VERSION,
+        "exported_at": utcnow().isoformat(),
+        "checklist": {
+            "title": checklist.title,
+            "source": checklist.source,
+        },
+        "items": [
+            {
+                "number": item.number,
+                "text": item.text,
+                "answer": item.answer,
+                "parameter_code": item.parameter_code,
+                "justification": item.justification,
+                "expert": item.expert,
+            }
+            for item in items
+        ],
+    }
+
+
+def parse_checklist_import(payload: Any, parameter_codes: set[str]) -> tuple[dict, list[str]]:
+    """Проверяет JSON контрольного списка и подготавливает данные для создания."""
+    if not isinstance(payload, dict):
+        return {}, ["Файл импорта должен содержать объект JSON"]
+
+    errors: list[str] = []
+    if payload.get("format") != CHECKLIST_EXPORT_FORMAT:
+        errors.append("Неверный формат файла: ожидается oep.checklist")
+    if payload.get("format_version") != CHECKLIST_EXPORT_FORMAT_VERSION:
+        errors.append("Неподдерживаемая версия формата: ожидается 1")
+
+    metadata = payload.get("checklist")
+    if not isinstance(metadata, dict):
+        errors.append("В файле импорта отсутствует описание контрольного списка")
+        metadata = {}
+    title = metadata.get("title", "")
+    if not isinstance(title, str) or not title.strip():
+        errors.append("Укажите название контрольного списка")
+        title = title if isinstance(title, str) else ""
+    elif len(title.strip()) > 255:
+        errors.append("Название контрольного списка не должно превышать 255 символов")
+    source = metadata.get("source", "")
+    if not isinstance(source, str):
+        errors.append("Происхождение контрольного списка должно быть строкой")
+        source = ""
+
+    raw_items = payload.get("items")
+    if not isinstance(raw_items, list):
+        errors.append("В файле импорта отсутствует список пунктов")
+        raw_items = []
+    elif not raw_items:
+        errors.append("Список пунктов в файле импорта пуст")
+
+    items: list[dict] = []
+    used_numbers: set[int] = set()
+    for index, raw_item in enumerate(raw_items, start=1):
+        if not isinstance(raw_item, dict):
+            errors.append(f"Пункт {index} должен быть объектом JSON")
+            continue
+
+        number = raw_item.get("number")
+        if number is not None:
+            if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
+                errors.append(f"Пункт {index}: номер должен быть положительным целым числом")
+                number = None
+            elif number in used_numbers:
+                errors.append(f"Пункт {index}: номер {number} повторяется")
+            else:
+                used_numbers.add(number)
+
+        text = raw_item.get("text", "")
+        if not isinstance(text, str) or not text.strip():
+            errors.append(f"Пункт {index}: укажите текст пункта")
+            text = text if isinstance(text, str) else ""
+
+        raw_answer = raw_item.get("answer")
+        answer = raw_answer.strip() if isinstance(raw_answer, str) else None
+        if raw_answer is not None and not isinstance(raw_answer, str):
+            errors.append(f"Пункт {index}: ответ должен быть строкой или null")
+        answer = answer or None
+
+        raw_code = raw_item.get("parameter_code")
+        parameter_code = raw_code.strip() if isinstance(raw_code, str) else None
+        if raw_code is not None and not isinstance(raw_code, str):
+            errors.append(f"Пункт {index}: идентификатор параметра должен быть строкой или null")
+        parameter_code = parameter_code or None
+
+        raw_justification = raw_item.get("justification")
+        justification = raw_justification.strip() if isinstance(raw_justification, str) else None
+        if raw_justification is not None and not isinstance(raw_justification, str):
+            errors.append(f"Пункт {index}: обоснование должно быть строкой или null")
+        justification = justification or None
+
+        raw_expert = raw_item.get("expert")
+        expert = raw_expert.strip() if isinstance(raw_expert, str) else None
+        if raw_expert is not None and not isinstance(raw_expert, str):
+            errors.append(f"Пункт {index}: эксперт должен быть строкой или null")
+        elif expert and len(expert) > 255:
+            errors.append(f"Пункт {index}: имя эксперта не должно превышать 255 символов")
+        expert = expert or None
+
+        if answer is not None:
+            answer_errors = validate_item_answer(answer, parameter_code, justification, parameter_codes)
+            errors.extend(f"Пункт {index}: {message}" for message in answer_errors)
+
+        items.append(
+            {
+                "number": number,
+                "text": text.strip(),
+                "answer": answer,
+                "parameter_code": parameter_code if answer == "covered" else None,
+                "justification": justification if answer == "not_applicable" else None,
+                "expert": expert,
+            }
+        )
+
+    return {"title": title.strip(), "source": source.strip(), "items": items}, errors
+
+
 def checklist_kappa(db: Session, classification_id: int) -> dict:
     """Рассчитывает показатель полноты κ по независимым контрольным спискам."""
     classification = db.get(Classification, classification_id)
@@ -698,7 +831,9 @@ __all__ = [
     "close_expert_round",
     "effective_settings",
     "evaluate_stage1",
+    "export_checklist",
     "normalize_operator",
+    "parse_checklist_import",
     "round_parameters",
     "stage1_overview",
     "validate_hazardous_conditions",

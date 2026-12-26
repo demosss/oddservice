@@ -9,6 +9,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
+from app.services.profiles import seed_transport_profiles
 from app.services.users import ensure_initial_admin
 
 
@@ -20,6 +21,8 @@ def create_app() -> FastAPI:
         Base.metadata.create_all(bind=engine)
         with SessionLocal() as db:
             ensure_initial_admin(db)
+            if settings.seed_on_startup:
+                seed_transport_profiles(db)
         yield
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)

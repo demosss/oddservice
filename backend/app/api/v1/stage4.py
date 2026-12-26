@@ -1,9 +1,15 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
+from app.api.pagination import (
+    DEFAULT_PAGE_LIMIT,
+    MAX_PAGE_LIMIT,
+    set_total_count,
+    slice_page,
+)
 from app.core.roles import CONTRIBUTE_ROLES, EDIT_ROLES, MANAGE_ROLES
 from app.db.base import utcnow
 from app.db.models import (
@@ -197,12 +203,21 @@ def _get_entity(
 
 
 @router.get("/projects/{project_id}/stage4/functions", response_model=list[FunctionOut])
-def list_functions(project_id: int, db: DbSession, user: CurrentUser) -> list[FunctionOut]:
+def list_functions(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[FunctionOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(Function).filter(Function.project_id == project.id)
+    set_total_count(response, query.count())
     records = (
-        db.query(Function)
-        .filter(Function.project_id == project.id)
-        .order_by(Function.sort_order, Function.code, Function.id)
+        query.order_by(Function.sort_order, Function.code, Function.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [FunctionOut(**function_to_dict(item)) for item in records]
@@ -321,12 +336,21 @@ def delete_function(function_id: int, db: DbSession, user: CurrentUser) -> None:
 
 
 @router.get("/projects/{project_id}/stage4/elements", response_model=list[SystemElementOut])
-def list_elements(project_id: int, db: DbSession, user: CurrentUser) -> list[SystemElementOut]:
+def list_elements(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[SystemElementOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(SystemElement).filter(SystemElement.project_id == project.id)
+    set_total_count(response, query.count())
     records = (
-        db.query(SystemElement)
-        .filter(SystemElement.project_id == project.id)
-        .order_by(SystemElement.code, SystemElement.id)
+        query.order_by(SystemElement.code, SystemElement.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [SystemElementOut(**element_to_dict(item)) for item in records]
@@ -899,9 +923,19 @@ STAGE4_REVIEW_FIELDS = ("expert", "remark", "remark_type", "action", "return_ste
 
 
 @router.get("/projects/{project_id}/stage4/fo-cells", response_model=list[FoCellOut])
-def list_fo_cells(project_id: int, db: DbSession, user: CurrentUser) -> list[FoCellOut]:
+def list_fo_cells(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[FoCellOut]:
     project, _ = get_project_access(db, project_id, user)
-    return [FoCellOut(**item) for item in fo_cells_view(db, project)]
+    items = [FoCellOut(**item) for item in fo_cells_view(db, project)]
+    page, total = slice_page(items, limit, offset)
+    set_total_count(response, total)
+    return page
 
 
 @router.post(
@@ -1009,12 +1043,21 @@ def project_from_id(db: Session, project_id: int) -> Any:
 
 
 @router.get("/projects/{project_id}/stage4/workload", response_model=list[WorkloadPhaseOut])
-def list_workload(project_id: int, db: DbSession, user: CurrentUser) -> list[WorkloadPhaseOut]:
+def list_workload(
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> list[WorkloadPhaseOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(WorkloadPhase).filter(WorkloadPhase.project_id == project.id)
+    set_total_count(response, query.count())
     records = (
-        db.query(WorkloadPhase)
-        .filter(WorkloadPhase.project_id == project.id)
-        .order_by(WorkloadPhase.phase_code, WorkloadPhase.id)
+        query.order_by(WorkloadPhase.phase_code, WorkloadPhase.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [WorkloadPhaseOut(**workload_to_dict(item)) for item in records]
@@ -1147,14 +1190,18 @@ def update_workload_settings(
     response_model=list[ExternalSystemOut],
 )
 def list_external_systems(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[ExternalSystemOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(ExternalSystem).filter(ExternalSystem.project_id == project.id)
+    set_total_count(response, query.count())
     records = (
-        db.query(ExternalSystem)
-        .filter(ExternalSystem.project_id == project.id)
-        .order_by(ExternalSystem.id)
-        .all()
+        query.order_by(ExternalSystem.id).offset(offset).limit(limit).all()
     )
     return [ExternalSystemOut(**external_system_to_dict(item)) for item in records]
 
@@ -1252,13 +1299,22 @@ def delete_external_system(record_id: int, db: DbSession, user: CurrentUser) -> 
     response_model=list[OperationModeOut],
 )
 def list_operation_modes(
-    project_id: int, db: DbSession, user: CurrentUser
+    project_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(default=0, ge=0),
 ) -> list[OperationModeOut]:
     project, _ = get_project_access(db, project_id, user)
+    query = db.query(OperationModeRequirement).filter(
+        OperationModeRequirement.project_id == project.id
+    )
+    set_total_count(response, query.count())
     records = (
-        db.query(OperationModeRequirement)
-        .filter(OperationModeRequirement.project_id == project.id)
-        .order_by(OperationModeRequirement.phase_code, OperationModeRequirement.id)
+        query.order_by(OperationModeRequirement.phase_code, OperationModeRequirement.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [OperationModeOut(**operation_mode_to_dict(item)) for item in records]

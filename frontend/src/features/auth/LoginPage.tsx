@@ -72,9 +72,14 @@ export function LoginPage() {
                 autoComplete="email"
                 placeholder="name@example.com"
                 aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? 'email-error' : undefined}
                 {...register('email')}
               />
-              {errors.email ? <p className="text-sm text-destructive">{errors.email.message}</p> : null}
+              {errors.email ? (
+                <p id="email-error" className="text-sm text-destructive">
+                  {errors.email.message}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Пароль</Label>
@@ -83,9 +88,14 @@ export function LoginPage() {
                 type="password"
                 autoComplete="current-password"
                 aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? 'password-error' : undefined}
                 {...register('password')}
               />
-              {errors.password ? <p className="text-sm text-destructive">{errors.password.message}</p> : null}
+              {errors.password ? (
+                <p id="password-error" className="text-sm text-destructive">
+                  {errors.password.message}
+                </p>
+              ) : null}
             </div>
           </CardContent>
           <CardFooter>

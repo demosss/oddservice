@@ -447,6 +447,7 @@ export function RequirementsTab({
           <CardContent className="pt-4">
             <DataTable
               data={filteredRequirements}
+              pageSize={20}
               columns={columns}
               getRowKey={(row) => row.id}
               searchPlaceholder="Поиск по реестру требований…"

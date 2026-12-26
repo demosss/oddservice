@@ -197,6 +197,7 @@ export function StakeholdersTab({ projectId, canEdit }: StakeholdersTabProps) {
           <CardContent className="pt-4">
             <DataTable
               data={stakeholders}
+              pageSize={20}
               columns={columns}
               getRowKey={(row) => row.id}
               searchPlaceholder="Поиск по заинтересованным сторонам…"

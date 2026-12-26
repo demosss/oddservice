@@ -4,9 +4,14 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ChevronRight,
   Compass,
+  Download,
+  GitBranch,
+  History,
   LayoutDashboard,
   ListTree,
   Menu,
+  MessageSquare,
+  Search,
   Settings2,
   X,
 } from 'lucide-react'
@@ -16,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SearchDialog } from '@/features/search/SearchDialog'
 import { api, ApiError } from '@/lib/api'
 import { STAGES } from '@/lib/stages'
 import { ROLE_LABELS } from '@/lib/terms'
@@ -66,6 +72,22 @@ function ProjectSidebar({ project, onNavigate }: { project: ProjectDetail; onNav
             <ListTree className="h-4 w-4 shrink-0" />
             Классификация параметров
           </NavLink>
+          <NavLink to={`${base}/feedback`} className={navLinkClass} onClick={onNavigate}>
+            <MessageSquare className="h-4 w-4 shrink-0" />
+            Обратные связи
+          </NavLink>
+          <NavLink to={`${base}/changelog`} className={navLinkClass} onClick={onNavigate}>
+            <History className="h-4 w-4 shrink-0" />
+            Журнал изменений
+          </NavLink>
+          <NavLink to={`${base}/traceability`} className={navLinkClass} onClick={onNavigate}>
+            <GitBranch className="h-4 w-4 shrink-0" />
+            Трассировка
+          </NavLink>
+          <NavLink to={`${base}/export`} className={navLinkClass} onClick={onNavigate}>
+            <Download className="h-4 w-4 shrink-0" />
+            Экспорт
+          </NavLink>
           <NavLink to={`${base}/settings`} className={navLinkClass} onClick={onNavigate}>
             <Settings2 className="h-4 w-4 shrink-0" />
             Настройки проекта
@@ -108,6 +130,7 @@ export function ProjectLayout() {
   const { projectId } = useParams()
   const id = Number(projectId)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   const projectQuery = useQuery({
     queryKey: ['project', id],
@@ -139,9 +162,21 @@ export function ProjectLayout() {
           <AlertTitle>Не удалось открыть проект</AlertTitle>
           <AlertDescription>
             <p>{message}</p>
-            <Button asChild variant="outline" size="sm" className="mt-3">
-              <Link to="/projects">К списку проектов</Link>
-            </Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void projectQuery.refetch()
+                }}
+              >
+                Повторить
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/projects">К списку проектов</Link>
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
       </div>
@@ -199,6 +234,16 @@ export function ProjectLayout() {
             </nav>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Поиск по проекту"
+              title="Поиск по проекту"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
             <Badge variant="secondary" className="hidden md:inline-flex">
               {project.transport_profile_name}
             </Badge>
@@ -209,6 +254,7 @@ export function ProjectLayout() {
           <Outlet context={context} />
         </main>
       </div>
+      <SearchDialog projectId={id} open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   )
 }

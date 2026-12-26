@@ -67,7 +67,9 @@ class Parameter(Base):
     code: Mapped[str] = mapped_column(String(100), nullable=False)
     layer_code: Mapped[str] = mapped_column(String(50), default="", nullable=False)
     level: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    parent_id: Mapped[int | None] = mapped_column(ForeignKey("parameters.id"), nullable=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("parameters.id"), index=True, nullable=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     transport_scope: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     data_type: Mapped[str] = mapped_column(String(20), default="num", nullable=False)

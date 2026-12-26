@@ -10,6 +10,10 @@ const STATUS_STYLES: Record<string, { label: string; className: string }> = {
     label: 'Опубликована',
     className: 'border-transparent bg-emerald-100 text-emerald-800',
   },
+  pending_approval: {
+    label: 'Ожидает одобрения',
+    className: 'border-transparent bg-amber-100 text-amber-800',
+  },
   archived: {
     label: 'Архив',
     className: 'border-input bg-background text-muted-foreground',

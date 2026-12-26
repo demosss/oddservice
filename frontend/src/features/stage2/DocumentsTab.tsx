@@ -1,6 +1,15 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Pencil, Plus, RefreshCw, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import {
+  FolderOpen,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -21,6 +30,7 @@ import type {
 import { DocumentAnalysisProgress } from './DocumentAnalysisProgress'
 import { DocumentDialog } from './DocumentDialog'
 import { DOCUMENT_FILE_ACCEPT, UploadDocumentDialog } from './UploadDocumentDialog'
+import { UploadDirectoryDialog } from './UploadDirectoryDialog'
 import {
   ANALYSIS_STATUS_LABELS,
   formatFileSize,
@@ -36,6 +46,7 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
   const queryClient = useQueryClient()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [directoryUploadOpen, setDirectoryUploadOpen] = useState(false)
   const [editing, setEditing] = useState<NormativeDocument | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<NormativeDocument | null>(null)
 
@@ -427,6 +438,7 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
         <Card>
           <CardContent className="pt-4">
             <DataTable
+              pageSize={20}
               data={documents}
               columns={columns}
               getRowKey={(row) => row.id}
@@ -462,6 +474,16 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
                     <Upload className="h-4 w-4" />
                     Загрузить файл
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDirectoryUploadOpen(true)}
+                    disabled={!canEdit}
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    Загрузить каталог
+                  </Button>
                   <Button type="button" size="sm" onClick={openCreate} disabled={!canEdit}>
                     <Plus className="h-4 w-4" />
                     Добавить документ
@@ -487,6 +509,14 @@ export function DocumentsTab({ projectId, canEdit }: DocumentsTabProps) {
       <UploadDocumentDialog
         open={uploadOpen}
         onOpenChange={setUploadOpen}
+        projectId={projectId}
+        llmConfigured={llmConfigured}
+        onUploaded={invalidate}
+      />
+
+      <UploadDirectoryDialog
+        open={directoryUploadOpen}
+        onOpenChange={setDirectoryUploadOpen}
         projectId={projectId}
         llmConfigured={llmConfigured}
         onUploaded={invalidate}

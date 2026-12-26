@@ -361,6 +361,7 @@ export function CodingTab({ projectId, canEdit }: CodingTabProps) {
             </Alert>
           ) : (
             <DataTable
+              pageSize={20}
               data={requirements}
               columns={sampleColumns}
               getRowKey={(row) => row.id}
@@ -405,6 +406,7 @@ export function CodingTab({ projectId, canEdit }: CodingTabProps) {
         <CardContent>
           <DataTable
             data={entries}
+            pageSize={20}
             columns={protocolColumns}
             getRowKey={(row) => row.id}
             searchPlaceholder="Поиск по протоколу…"
