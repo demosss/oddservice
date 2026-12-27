@@ -115,6 +115,7 @@ export interface ValueDomain {
   include_min?: boolean
   include_max?: boolean
   options?: string[]
+  bins?: { code: string; min: number; max: number; include_min?: boolean; include_max?: boolean }[]
   [key: string]: unknown
 }
 
@@ -130,6 +131,8 @@ export interface Parameter {
   data_type: ParameterDataType
   unit: string | null
   value_domain: ValueDomain
+  use_in_situations?: boolean
+  dataset_granularity?: 'scene' | 'frame' | 'object'
   assignment_method: AssignmentMethod
   typical_functions: string | null
   definition: string | null

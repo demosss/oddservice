@@ -9,6 +9,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ClassificationPage } from '@/features/classification/ClassificationPage'
+import { WorkflowDatasetPage } from '@/features/dataset/WorkflowDatasetPage'
 import { WorkflowParameterEditorPage } from '@/features/workflow/WorkflowParameterEditorPage'
 import { ProjectOverviewPage } from '@/features/project/ProjectOverviewPage'
 import { ProjectSettingsPage } from '@/features/project/ProjectSettingsPage'
@@ -54,6 +55,7 @@ export function App() {
                   <Route path="phases" element={<WorkflowPhasesPage />} />
                   <Route path="systems" element={<WorkflowSystemsPage />} />
                   <Route path="boundaries" element={<WorkflowBoundariesPage />} />
+                  <Route path="dataset" element={<WorkflowDatasetPage />} />
                   <Route path="export" element={<WorkflowExportPage />} />
                   <Route path="settings" element={<ProjectSettingsPage />} />
                   <Route path="stages/*" element={<LegacyStageRedirect />} />

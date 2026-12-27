@@ -36,6 +36,7 @@ function ProjectSidebar({ project, onNavigate }: { project: ProjectDetail; onNav
     { number: 2, title: 'Фазы рейса', path: 'phases' },
     { number: 3, title: 'Системы и функции', path: 'systems' },
     { number: 4, title: 'Граничные значения', path: 'boundaries' },
+    { number: 5, title: 'Требования к датасету', path: 'dataset' },
   ]
   return (
     <div className="flex h-full flex-col">

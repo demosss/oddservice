@@ -75,6 +75,8 @@ class Parameter(Base):
     data_type: Mapped[str] = mapped_column(String(20), default="num", nullable=False)
     unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
     value_domain: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    use_in_situations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    dataset_granularity: Mapped[str] = mapped_column(String(20), default="scene", nullable=False)
     assignment_method: Mapped[str] = mapped_column(String(20), default="restrictive", nullable=False)
     typical_functions: Mapped[str | None] = mapped_column(Text, nullable=True)
     definition: Mapped[str | None] = mapped_column(Text, nullable=True)

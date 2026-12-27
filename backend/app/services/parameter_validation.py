@@ -151,6 +151,41 @@ def validate_parameter(
         elif len(set(options)) != len(options):
             errors.append("Значения перечня не должны повторяться")
 
+    granularity = data.get("dataset_granularity", "scene")
+    if granularity not in ("scene", "frame", "object"):
+        errors.append("Уровень атрибута датасета должен быть scene, frame или object")
+    if level in (1, 2) and data.get("use_in_situations") and data_type == "num":
+        bins = value_domain.get("bins")
+        if not isinstance(bins, list) or not bins:
+            errors.append("Для числовой оси ситуаций укажите хотя бы один интервал")
+        else:
+            previous = None
+            codes: set[str] = set()
+            for index, item in enumerate(bins, start=1):
+                if not isinstance(item, dict):
+                    errors.append(f"Интервал {index} должен быть объектом")
+                    continue
+                code_value = item.get("code")
+                if not isinstance(code_value, str) or not code_value.strip():
+                    errors.append(f"Интервал {index}: укажите машиночитаемый код")
+                elif code_value in codes:
+                    errors.append(f"Код интервала «{code_value}» повторяется")
+                else:
+                    codes.add(code_value)
+                low = item.get("min")
+                high = item.get("max")
+                if not _is_number(low) or not _is_number(high) or low >= high:
+                    errors.append(f"Интервал {index}: минимум должен быть меньше максимума")
+                    continue
+                if previous is not None:
+                    previous_high, previous_include = previous
+                    current_include = bool(item.get("include_min", True))
+                    if previous_high > low or (
+                        previous_high == low and previous_include and current_include
+                    ):
+                        errors.append("Интервалы числовой оси не должны пересекаться")
+                previous = (high, bool(item.get("include_max", False)))
+
     assignment_method = data.get("assignment_method", "restrictive")
     if assignment_method not in ASSIGNMENT_METHODS:
         errors.append("Способ задания должен быть restrictive или permissive")

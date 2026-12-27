@@ -1,7 +1,7 @@
 export type WorkflowStatus = 'draft' | 'in_progress' | 'complete'
 
 export interface WorkflowStep {
-  key: 'classification' | 'phases' | 'systems' | 'boundaries'
+  key: 'classification' | 'phases' | 'systems' | 'boundaries' | 'dataset'
   number: number
   title: string
   route: string

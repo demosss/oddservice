@@ -1,5 +1,6 @@
 from app.db.models.audit import AuditLog
 from app.db.models.classification import Classification, ClassificationVersion, Parameter
+from app.db.models.dataset import DatasetObjectClass, DatasetRequirement, DatasetSituation, DatasetSpec
 from app.db.models.feedback import StageFeedback
 from app.db.models.project import Project, ProjectMember
 from app.db.models.stage1 import (
@@ -125,6 +126,10 @@ __all__ = [
     "ControlLink",
     "CoverageAssessment",
     "CriterionAssessment",
+    "DatasetObjectClass",
+    "DatasetRequirement",
+    "DatasetSituation",
+    "DatasetSpec",
     "DegradationEvent",
     "DegradedCharacteristic",
     "Detector",

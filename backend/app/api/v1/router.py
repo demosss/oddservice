@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api.v1 import (
     auth,
     classifications,
+    dataset,
     feedback,
     llm,
     project_extras,
@@ -67,3 +68,4 @@ api_router.include_router(
 )
 api_router.include_router(transport_profiles.router)
 api_router.include_router(workflow.router)
+api_router.include_router(dataset.router)

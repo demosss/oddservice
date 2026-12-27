@@ -1,21 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useProject } from '@/components/layout/ProjectLayout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, ApiError } from '@/lib/api'
 import type { Classification, ClassificationDetail } from '@/types'
 
 import { WorkflowFunctionDialog } from './WorkflowFunctionDialog'
 import { WorkflowSystemDialog } from './WorkflowSystemDialog'
+import { WorkflowSystemTree } from './WorkflowSystemTree'
 import type { WorkflowFunction, WorkflowPhase, WorkflowSystem } from './types'
 
 export function WorkflowSystemsPage() {
@@ -56,20 +55,17 @@ export function WorkflowSystemsPage() {
     enabled: Boolean(activeClassification),
   })
   const parameters = useMemo(
-    () =>
-      (classificationQuery.data?.parameters ?? []).filter(
-        (parameter) => parameter.level > 0 && parameter.data_type === 'num',
-      ),
+    () => (classificationQuery.data?.parameters ?? []).filter((parameter) => parameter.level > 0),
     [classificationQuery.data],
   )
   const systems = useMemo(() => systemsQuery.data ?? [], [systemsQuery.data])
-  const functions = functionsQuery.data ?? []
-  const systemById = useMemo(() => new Map(systems.map((system) => [system.id, system])), [systems])
+  const functions = useMemo(() => functionsQuery.data ?? [], [functionsQuery.data])
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['project', projectId, 'workflow'] })
 
   const deleteSystemMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/projects/${projectId}/workflow/systems/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'workflow'] })
+      invalidate()
       setDeletingSystem(null)
       toast.success('Система удалена')
     },
@@ -78,7 +74,7 @@ export function WorkflowSystemsPage() {
   const deleteFunctionMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/projects/${projectId}/workflow/functions/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'workflow'] })
+      invalidate()
       setDeletingFunction(null)
       toast.success('Функция удалена')
     },
@@ -91,30 +87,19 @@ export function WorkflowSystemsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Шаг 3. Системы и функции"
-        description="Выполните декомпозицию систем, затем свяжите каждую функцию с фазами рейса и числовыми параметрами."
+        description="Иерархия систем и подсистем с функциями, фазами рейса и параметрами ОЭП внутри соответствующих узлов."
       >
         <div className="flex flex-wrap gap-2">
           {canEdit ? (
             <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditingSystem(null)
-                  setSystemDialogOpen(true)
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Добавить систему
+              <Button variant="outline" onClick={() => { setEditingSystem(null); setSystemDialogOpen(true) }}>
+                <Plus className="h-4 w-4" />Добавить систему
               </Button>
               <Button
-                onClick={() => {
-                  setEditingFunction(null)
-                  setFunctionDialogOpen(true)
-                }}
+                onClick={() => { setEditingFunction(null); setFunctionDialogOpen(true) }}
                 disabled={systems.length === 0 || (phasesQuery.data?.length ?? 0) === 0 || parameters.length === 0}
               >
-                <Plus className="h-4 w-4" />
-                Добавить функцию
+                <Plus className="h-4 w-4" />Добавить функцию
               </Button>
             </>
           ) : null}
@@ -124,127 +109,32 @@ export function WorkflowSystemsPage() {
       {systems.length > 0 && ((phasesQuery.data?.length ?? 0) === 0 || parameters.length === 0) ? (
         <Alert>
           <AlertTitle>Нужны исходные данные</AlertTitle>
-          <AlertDescription>
-            Для добавления функции сначала создайте хотя бы одну фазу и один числовой параметр классификации.
-          </AlertDescription>
+          <AlertDescription>Для добавления функции сначала создайте хотя бы одну фазу и один параметр классификации.</AlertDescription>
         </Alert>
       ) : null}
       {loading ? <Skeleton className="h-64 w-full" /> : null}
       {systemsQuery.isError || functionsQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>Не удалось загрузить системы и функции.</AlertDescription>
-        </Alert>
+        <Alert variant="destructive"><AlertDescription>Не удалось загрузить системы и функции.</AlertDescription></Alert>
       ) : null}
+      {systems.length === 0 && !loading ? <Alert><AlertDescription>Добавьте первую систему проекта.</AlertDescription></Alert> : null}
 
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold">Декомпозиция систем</h2>
-          <p className="text-sm text-muted-foreground">Системы могут быть вложены друг в друга.</p>
-        </div>
-        {systems.length === 0 && !loading ? (
-          <Alert>
-            <AlertDescription>Добавьте первую систему проекта.</AlertDescription>
-          </Alert>
-        ) : null}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {systems.map((system) => (
-            <Card key={system.id}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardDescription>{system.code}</CardDescription>
-                    <CardTitle className="text-base">{system.name}</CardTitle>
-                  </div>
-                  {canEdit ? (
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Редактировать систему ${system.name}`}
-                        onClick={() => {
-                          setEditingSystem(system)
-                          setSystemDialogOpen(true)
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Удалить систему ${system.name}`}
-                        onClick={() => setDeletingSystem(system)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <Badge variant="secondary">{system.kind}</Badge>
-                {system.parent_id ? (
-                  <p className="text-muted-foreground">Входит в: {systemById.get(system.parent_id)?.name ?? '—'}</p>
-                ) : null}
-                {system.notes ? <p>{system.notes}</p> : null}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold">Функции систем</h2>
-          <p className="text-sm text-muted-foreground">Пары «фаза × функция» создаются автоматически после сохранения.</p>
-        </div>
-        {functions.length === 0 && !loading ? (
-          <Alert>
-            <AlertDescription>Функции ещё не добавлены.</AlertDescription>
-          </Alert>
-        ) : null}
-        <div className="space-y-3">
-          {functions.map((func) => (
-            <Card key={func.id}>
-              <CardContent className="flex items-start gap-4 py-4">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div>
-                    <p className="font-mono text-xs text-muted-foreground">{func.code} · {func.system_name}</p>
-                    <h3 className="font-medium">{func.name}</h3>
-                    {func.tasks ? <p className="mt-1 text-sm text-muted-foreground">{func.tasks}</p> : null}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {func.phase_codes.map((code) => <Badge key={code} variant="secondary">{code}</Badge>)}
-                    {func.parameter_codes.map((code) => <Badge key={code} variant="outline">{code}</Badge>)}
-                  </div>
-                </div>
-                {canEdit ? (
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Редактировать функцию ${func.name}`}
-                      onClick={() => {
-                        setEditingFunction(func)
-                        setFunctionDialogOpen(true)
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Удалить функцию ${func.name}`}
-                      onClick={() => setDeletingFunction(func)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </section>
+      {systems.length > 0 ? (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold">Иерархия систем и функций</h2>
+            <p className="text-sm text-muted-foreground">Подсистемы вложены в родительские системы, а функции расположены в узле, к которому привязаны.</p>
+          </div>
+          <WorkflowSystemTree
+            systems={systems}
+            functions={functions}
+            canEdit={canEdit}
+            onEditSystem={(system) => { setEditingSystem(system); setSystemDialogOpen(true) }}
+            onDeleteSystem={setDeletingSystem}
+            onEditFunction={(func) => { setEditingFunction(func); setFunctionDialogOpen(true) }}
+            onDeleteFunction={setDeletingFunction}
+          />
+        </section>
+      ) : null}
 
       <WorkflowSystemDialog
         projectId={projectId}
@@ -269,9 +159,7 @@ export function WorkflowSystemsPage() {
         description="Систему можно удалить только после удаления или перемещения её подсистем и функций."
         confirmLabel="Удалить"
         destructive
-        onConfirm={() => {
-          if (deletingSystem) deleteSystemMutation.mutate(deletingSystem.id)
-        }}
+        onConfirm={() => { if (deletingSystem) deleteSystemMutation.mutate(deletingSystem.id) }}
       />
       <ConfirmDialog
         open={deletingFunction !== null}
@@ -280,9 +168,7 @@ export function WorkflowSystemsPage() {
         description="Функция, связанные пары и введённые для них граничные значения будут удалены."
         confirmLabel="Удалить"
         destructive
-        onConfirm={() => {
-          if (deletingFunction) deleteFunctionMutation.mutate(deletingFunction.id)
-        }}
+        onConfirm={() => { if (deletingFunction) deleteFunctionMutation.mutate(deletingFunction.id) }}
       />
     </div>
   )

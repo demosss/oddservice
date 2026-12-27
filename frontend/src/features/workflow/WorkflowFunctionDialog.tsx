@@ -96,7 +96,7 @@ export function WorkflowFunctionDialog({
       return
     }
     if (phaseCodes.length === 0 || parameterCodes.length === 0) {
-      setError('Выберите хотя бы одну фазу и один числовой параметр')
+      setError('Выберите хотя бы одну фазу и один параметр')
       return
     }
     mutation.mutate()
@@ -151,7 +151,7 @@ export function WorkflowFunctionDialog({
               ))}
             </fieldset>
             <fieldset className="space-y-2 rounded-lg border p-3">
-              <legend className="px-1 text-sm font-medium">Числовые параметры</legend>
+              <legend className="px-1 text-sm font-medium">Параметры ОЭП</legend>
               {parameters.map((parameter) => (
                 <label key={parameter.id} className="flex items-start gap-2 text-sm">
                   <input

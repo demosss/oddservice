@@ -26,6 +26,8 @@ class ParameterCreate(BaseModel):
     data_type: str = "num"
     unit: str | None = None
     value_domain: dict = Field(default_factory=dict)
+    use_in_situations: bool = False
+    dataset_granularity: str = "scene"
     assignment_method: str = "restrictive"
     typical_functions: str | None = None
     definition: str | None = None
@@ -52,6 +54,8 @@ class ParameterUpdate(BaseModel):
     data_type: str | None = None
     unit: str | None = None
     value_domain: dict | None = None
+    use_in_situations: bool | None = None
+    dataset_granularity: str | None = None
     assignment_method: str | None = None
     typical_functions: str | None = None
     definition: str | None = None
@@ -82,6 +86,8 @@ class ParameterOut(BaseModel):
     data_type: str
     unit: str | None
     value_domain: dict
+    use_in_situations: bool
+    dataset_granularity: str
     assignment_method: str
     typical_functions: str | None
     definition: str | None

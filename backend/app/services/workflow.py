@@ -66,6 +66,21 @@ def _iso(value: Any) -> str | None:
     return value.isoformat() if value is not None else None
 
 
+def _odd_parameters(db: Session, project_id: int) -> list[Parameter]:
+    classification = active_classification(db, project_id)
+    if classification is None:
+        return []
+    return (
+        db.query(Parameter)
+        .filter(
+            Parameter.classification_id == classification.id,
+            Parameter.level.in_((1, 2)),
+        )
+        .order_by(Parameter.layer_code, Parameter.code, Parameter.id)
+        .all()
+    )
+
+
 def _numeric_parameters(db: Session, project_id: int) -> list[Parameter]:
     classification = active_classification(db, project_id)
     if classification is None:
@@ -310,15 +325,15 @@ def save_function(
     unknown_phases = [code for code in phase_codes if code not in existing_phases]
     if unknown_phases:
         raise WorkflowError(["Фазы не найдены: " + ", ".join(unknown_phases)])
-    parameters = {parameter.code: parameter for parameter in _numeric_parameters(db, project.id)}
+    parameters = {parameter.code: parameter for parameter in _odd_parameters(db, project.id)}
     parameter_codes = list(
         dict.fromkeys(_clean(code) for code in data.get("parameter_codes", []) if _clean(code))
     )
     if not parameter_codes:
-        raise WorkflowError(["Выберите хотя бы один числовой параметр функции"])
+        raise WorkflowError(["Выберите хотя бы один параметр функции"])
     unknown_parameters = [code for code in parameter_codes if code not in parameters]
     if unknown_parameters:
-        raise WorkflowError(["Числовые параметры не найдены: " + ", ".join(unknown_parameters)])
+        raise WorkflowError(["Параметры не найдены: " + ", ".join(unknown_parameters)])
 
     if function is None:
         function = Function(
@@ -712,6 +727,9 @@ def workflow_summary(db: Session, project: Project) -> dict[str, Any]:
     workspace = boundary_workspace(db, project)
     boundary_metrics = workspace["metrics"]
     classification_exists = active_classification(db, project.id) is not None
+    from app.services.dataset import dataset_workflow_metrics
+
+    dataset_metrics = dataset_workflow_metrics(db, functions)
 
     def status(complete: bool, started: bool) -> str:
         if complete:
@@ -761,6 +779,18 @@ def workflow_summary(db: Session, project: Project) -> dict[str, Any]:
             ),
             "completed": boundary_metrics["complete"],
             "total": boundary_metrics["parameters"],
+        },
+        {
+            "key": "dataset",
+            "number": 5,
+            "title": "Требования к датасету",
+            "route": f"/projects/{project.id}/dataset",
+            "status": status(
+                bool(functions) and dataset_metrics["completed"] == len(functions),
+                dataset_metrics["started"],
+            ),
+            "completed": dataset_metrics["completed"],
+            "total": dataset_metrics["total"],
         },
     ]
     next_step = next((step for step in steps if step["status"] != "complete"), None)

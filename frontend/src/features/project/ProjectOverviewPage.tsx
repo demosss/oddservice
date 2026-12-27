@@ -77,7 +77,7 @@ export function ProjectOverviewPage() {
         <div>
           <h2 className="text-lg font-semibold">Порядок работы</h2>
           <p className="text-sm text-muted-foreground">
-            Классификация → фазы рейса → системы и функции → граничные значения.
+            Классификация → фазы рейса → системы и функции → граничные значения → требования к датасету.
           </p>
         </div>
         <WorkflowProgress projectId={project.id} />
@@ -110,7 +110,7 @@ export function ProjectOverviewPage() {
           <div>
             <p className="text-muted-foreground">Статус</p>
             <p className="mt-1 font-medium">
-              {workflow.next_route ? 'Работа продолжается' : 'Все четыре шага завершены'}
+              {workflow.next_route ? 'Работа продолжается' : 'Все пять этапов завершены'}
             </p>
           </div>
         </CardContent>
