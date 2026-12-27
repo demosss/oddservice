@@ -181,7 +181,7 @@ export function ClassificationPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Классификация параметров"
+          title="Этап 1. Классификация параметров"
           description="Единый язык описания условий эксплуатации: дерево параметров, паспорта, расчётные модели и версии."
         >
           <Badge variant="muted">
@@ -241,8 +241,8 @@ export function ClassificationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={classification.name}
-        description="Классификация параметров условий эксплуатации. Публикация создаёт версию и снимок параметров."
+        title="Этап 1. Классификация параметров"
+        description={`${classification.name}. Публикация создаёт версию и снимок параметров.`}
       >
         <div className="flex flex-wrap items-center gap-2">
           {classification.transport_profile_name ? (

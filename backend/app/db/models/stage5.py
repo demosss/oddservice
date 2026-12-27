@@ -119,6 +119,7 @@ class BoundaryAttribute(Base):
     k_star: Mapped[str | None] = mapped_column(String(20), nullable=True)
     rounding_step: Mapped[float] = mapped_column(Float, default=0.05, nullable=False)
     sources: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    criterion_details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     oa_condition: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     steps: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)

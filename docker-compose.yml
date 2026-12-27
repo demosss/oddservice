@@ -46,6 +46,7 @@ services:
       retries: 10
 
   rabbitmq:
+    profiles: ["legacy"]
     image: rabbitmq:3.13-management-alpine
     restart: unless-stopped
     environment:
@@ -69,8 +70,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
     environment: *backend-environment
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
@@ -88,6 +87,7 @@ services:
       start_period: 30s
 
   worker:
+    profiles: ["legacy"]
     build:
       context: ./backend
       target: worker

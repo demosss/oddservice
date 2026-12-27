@@ -20,6 +20,7 @@ from app.api.v1 import (
     stage10,
     transport_profiles,
     users,
+    workflow,
 )
 from app.api.v1.stage_activity import stage_activity_dependency
 
@@ -65,3 +66,4 @@ api_router.include_router(
     stage10.router, dependencies=[Depends(stage_activity_dependency("10"))]
 )
 api_router.include_router(transport_profiles.router)
+api_router.include_router(workflow.router)

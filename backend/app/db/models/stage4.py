@@ -24,6 +24,9 @@ class Function(Base):
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    system_id: Mapped[int | None] = mapped_column(
+        ForeignKey("system_elements.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     code: Mapped[str] = mapped_column(String(50), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     tasks: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -87,6 +90,9 @@ class SystemElement(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("system_elements.id", ondelete="SET NULL"), index=True, nullable=True
     )
     code: Mapped[str] = mapped_column(String(50), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)

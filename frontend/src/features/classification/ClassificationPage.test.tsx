@@ -224,7 +224,10 @@ describe('ClassificationPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Классификация ОЭП' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Этап 1. Классификация параметров' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Классификация ОЭП\. Публикация/)).toBeInTheDocument()
     expect(screen.getByText('v1.0.0')).toBeInTheDocument()
     expect(screen.getByText('Есть неопубликованные изменения')).toBeInTheDocument()
     expect(screen.getByText('Внешняя среда')).toBeInTheDocument()
