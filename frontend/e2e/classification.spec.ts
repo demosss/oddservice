@@ -45,5 +45,15 @@ test.describe('Классификация параметров', () => {
 
     await expect(page.getByText('v1.0.0').first()).toBeVisible()
     await expect(page.getByText('Опубликована').first()).toBeVisible()
+
+    await page.getByRole('button', { name: /C1\.visibility_m/ }).click()
+    await expect(page).toHaveURL(/\/classification\/parameters\/\d+/)
+    await page.getByRole('button', { name: 'Удалить параметр' }).click()
+    const deleteDialog = page.getByRole('dialog')
+    await expect(deleteDialog.getByText('Удалить параметр C1.visibility_m?')).toBeVisible()
+    await deleteDialog.getByRole('button', { name: 'Удалить', exact: true }).click()
+    await expect(page).toHaveURL(/\/classification\?classification=\d+$/)
+    await expect(page.getByText('C1.visibility_m')).toHaveCount(0)
+    await expect(page.getByText('Параметров: 1')).toBeVisible()
   })
 })

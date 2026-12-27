@@ -6,8 +6,14 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, DbSession, ensure_role, get_project_access
 from app.core.roles import EDIT_ROLES, MANAGE_ROLES
 from app.db.models import (
+    BoundaryAttribute,
+    BoundaryPair,
     Classification,
     ClassificationVersion,
+    DatasetSituation,
+    DatasetSpec,
+    Function,
+    FunctionParameter,
     Parameter,
     TransportProfile,
     User,
@@ -519,6 +525,49 @@ def delete_parameter(parameter_id: int, db: DbSession, user: CurrentUser) -> Non
                 + ", ".join(sorted(dependents))
             ),
         )
+
+    project_function_ids = [
+        row[0]
+        for row in db.query(Function.id).filter(Function.project_id == classification.project_id)
+    ]
+    if project_function_ids:
+        linked_function_ids = [
+            row[0]
+            for row in db.query(FunctionParameter.function_id)
+            .filter(
+                FunctionParameter.function_id.in_(project_function_ids),
+                FunctionParameter.parameter_code.in_(deleting_codes),
+            )
+            .distinct()
+        ]
+        situations = db.query(DatasetSituation).filter(
+            DatasetSituation.function_id.in_(linked_function_ids)
+        ).all() if linked_function_ids else []
+        for situation in situations:
+            if deleting_codes & set((situation.values or {}).keys()):
+                db.delete(situation)
+        db.query(FunctionParameter).filter(
+            FunctionParameter.function_id.in_(project_function_ids),
+            FunctionParameter.parameter_code.in_(deleting_codes),
+        ).delete(synchronize_session=False)
+        specs = db.query(DatasetSpec).filter(DatasetSpec.function_id.in_(linked_function_ids)).all() if linked_function_ids else []
+        for spec in specs:
+            values = dict(spec.measurement_values or {})
+            for code in deleting_codes:
+                values.pop(code, None)
+            spec.measurement_values = values
+
+    pairs = db.query(BoundaryPair).filter(BoundaryPair.project_id == classification.project_id).all()
+    pair_ids = [pair.id for pair in pairs]
+    if pair_ids:
+        db.query(BoundaryAttribute).filter(
+            BoundaryAttribute.pair_id.in_(pair_ids),
+            BoundaryAttribute.attribute_code.in_(deleting_codes),
+        ).delete(synchronize_session=False)
+    for pair in pairs:
+        attributes = pair.significant_attributes or []
+        if deleting_codes & set(attributes):
+            pair.significant_attributes = [code for code in attributes if code not in deleting_codes]
 
     for item in reversed(descendants):
         db.delete(item)

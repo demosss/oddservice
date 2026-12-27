@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FormField } from '@/components/common/FormField'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useProject } from '@/components/layout/ProjectLayout'
@@ -42,6 +43,7 @@ export function WorkflowParameterEditorPage() {
   const [useInSituations, setUseInSituations] = useState(false)
   const [granularity, setGranularity] = useState<'scene' | 'frame' | 'object'>('scene')
   const [error, setError] = useState('')
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const parameterQuery = useQuery({
     queryKey: ['parameter', numericId],
@@ -132,6 +134,22 @@ export function WorkflowParameterEditorPage() {
     },
   })
 
+  const deleteMutation = useMutation({
+    mutationFn: () => api.delete(`/parameters/${numericId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['classification', classificationId] })
+      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'classifications'] })
+      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'workflow'] })
+      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'dataset'] })
+      toast.success('Параметр удалён')
+      navigate(backLink)
+    },
+    onError: (requestError) => {
+      setDeleteOpen(false)
+      setError(requestError instanceof ApiError ? requestError.message : 'Не удалось удалить параметр')
+    },
+  })
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!code.trim() || !name.trim()) {
@@ -189,8 +207,24 @@ export function WorkflowParameterEditorPage() {
           </div>
         ) : null}
         <FormField label="Определение" htmlFor="simple-parameter-definition"><Textarea id="simple-parameter-definition" rows={4} value={definition} disabled={!canEdit} onChange={(event) => setDefinition(event.target.value)} /></FormField>
-        <div className="flex justify-end gap-2"><Button asChild type="button" variant="outline"><Link to={backLink}>Отмена</Link></Button>{canEdit ? <Button type="submit" disabled={saveMutation.isPending}>Сохранить</Button> : null}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!isNew && canEdit ? (
+            <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeleteOpen(true)}>
+              <Trash2 className="h-4 w-4" />Удалить параметр
+            </Button>
+          ) : <span />}
+          <div className="flex gap-2"><Button asChild type="button" variant="outline"><Link to={backLink}>Отмена</Link></Button>{canEdit ? <Button type="submit" disabled={saveMutation.isPending}>Сохранить</Button> : null}</div>
+        </div>
       </form></CardContent></Card>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Удалить параметр ${code}?`}
+        description="Параметр и его дочерние параметры будут удалены. Также удалятся его привязки к функциям, граничные значения и ситуации, где он использовался как ось. Действие нельзя отменить."
+        confirmLabel="Удалить"
+        destructive
+        onConfirm={() => deleteMutation.mutate()}
+      />
     </div>
   )
 }
