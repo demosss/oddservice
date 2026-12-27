@@ -40,17 +40,32 @@ test.describe('Требования к датасету', () => {
       },
     })
     expect(functionResponse.status()).toBe(201)
+    const func = (await functionResponse.json()) as { id: number }
+    const templateResponse = await request.post(
+      `/api/v1/projects/${project.id}/workflow/functions/${func.id}/dataset/rgb-template`,
+    )
+    expect(templateResponse.status()).toBe(200)
 
     await login(page)
     await page.goto(`/projects/${project.id}/dataset`)
-    await page.getByRole('button', { name: 'Загрузить RGB-шаблон' }).click()
     await expect(page.getByText('1092', { exact: true })).toBeVisible()
-    await expect(page.locator('pre').first()).toContainText('TAXONOMY')
-    await expect(page.locator('pre').nth(1)).toContainText('COD')
-    await expect(page.getByText('person', { exact: true }).first()).toBeVisible()
+    const taxonomyDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: /Скачать листинг 1/ }).click()
+    expect((await taxonomyDownload).suggestedFilename()).toContain('_taxonomy.yaml')
+    const measurementsDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: /Скачать листинг 2/ }).click()
+    expect((await measurementsDownload).suggestedFilename()).toContain('_measurements.yaml')
+
+    await page.getByRole('button', { name: 'Редактировать класс person' }).click()
+    await page.getByLabel('Название класса').fill('Человек в воде')
+    await page.getByLabel('Допустимая доля пропусков p*').fill('0.01')
+    await page.getByLabel('Уровень значимости α').fill('0.05')
+    await page.getByLabel('Порядок класса').fill('1')
+    await page.getByRole('button', { name: 'Сохранить изменения' }).click()
+    await expect(page.getByText('Человек в воде', { exact: true })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Ситуации', exact: true }).click()
-    const firstSituation = page.getByRole('row').filter({ hasText: 'day_none_small' })
+    const firstSituation = page.getByRole('row').filter({ hasText: 'day_no_small' })
     await expect(firstSituation).toBeVisible()
     await firstSituation.getByRole('button', { name: 'Исключить' }).click()
     await page.getByLabel('Обоснование исключения').fill('Проверка ручного исключения E2E')
@@ -61,8 +76,9 @@ test.describe('Требования к датасету', () => {
 
     await page.getByRole('tab', { name: 'Экземпляры', exact: true }).click()
     await page.getByRole('button', { name: 'Рассчитать требования' }).click()
-    const matrixRow = page.getByTestId('dataset-matrix-n_min').getByRole('row').filter({ hasText: 'day_none_medium' })
+    const matrixRow = page.getByTestId('dataset-matrix-n_min').getByRole('row').filter({ hasText: 'day_no_medium' })
     await expect(matrixRow.getByRole('cell').first()).toHaveText('368')
+    await expect(page.getByTestId('dataset-total-n_min-person')).toHaveText('30544')
 
     await page.getByRole('tab', { name: 'Итоговые таблицы' }).click()
     const xlsxDownload = page.waitForEvent('download')

@@ -58,20 +58,27 @@ def _short_code(code: str) -> str:
 SITUATION_VALUE_TRANSLATIONS = {
     "none": "no",
     "нет": "no",
+    "отсутствует": "no",
     "да": "yes",
     "день": "day",
     "сумерки": "twilight",
     "ночь": "night",
+    "ночь с искусственным освещением": "night_artificial",
+    "ночь без освещения": "night_none",
     "маленький": "small",
     "малый": "small",
+    "небольшой": "small",
     "средний": "medium",
     "большой": "large",
     "туман": "fog",
     "дымка": "haze",
     "дождь": "rain",
     "снег": "snow",
+    "дым или мгла": "smoke_or_mist",
+    "парение": "evaporation",
     "река": "river",
     "канал": "navigable_canal",
+    "судоходный канал": "navigable_canal",
     "залив": "gulf",
 }
 
@@ -79,8 +86,14 @@ SITUATION_VALUE_TRANSLATIONS = {
 def _english_value_code(value: Any) -> str:
     if isinstance(value, bool):
         return "yes" if value else "no"
-    text = _clean(str(value)).casefold()
-    translated = SITUATION_VALUE_TRANSLATIONS.get(text, text)
+    text = _clean(str(value)).casefold().replace("ё", "е")
+    normalized = re.sub(r"\([^)]*\)", " ", text)
+    normalized = re.sub(r"\[[^\]]*\]", " ", normalized)
+    normalized = " ".join(normalized.split())
+    translated = SITUATION_VALUE_TRANSLATIONS.get(
+        normalized,
+        SITUATION_VALUE_TRANSLATIONS.get(text, normalized),
+    )
     ascii_slug = re.sub(r"[^a-z0-9]+", "_", translated).strip("_")
     if ascii_slug:
         return ascii_slug

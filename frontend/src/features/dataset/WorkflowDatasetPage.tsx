@@ -91,15 +91,6 @@ export function WorkflowDatasetPage() {
   }
   const mutationError = (error: unknown, fallback: string) =>
     toast.error(error instanceof ApiError ? error.message : fallback)
-  const templateMutation = useMutation({
-    mutationFn: () => api.post<DatasetSpec>(`${base}/rgb-template`),
-    onSuccess: () => {
-      invalidate()
-      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'classifications'] })
-      toast.success('RGB-шаблон загружен: параметры и 13 классов')
-    },
-    onError: (error) => mutationError(error, 'Не удалось загрузить RGB-шаблон'),
-  })
   const generateMutation = useMutation({
     mutationFn: () => api.post(`${base}/situations/generate`),
     onSuccess: () => {
@@ -154,9 +145,7 @@ export function WorkflowDatasetPage() {
       <PageHeader
         title="Этап 5. Требования к датасету"
         description="Машиночитаемая ОЭП, ситуации и минимальные объёмы обучающих и валидационных экземпляров и сцен."
-      >
-        {canEdit && functionId ? <Button variant="outline" onClick={() => templateMutation.mutate()} disabled={templateMutation.isPending}>Загрузить RGB-шаблон</Button> : null}
-      </PageHeader>
+      />
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-64 space-y-1">
           <label htmlFor="dataset-phase" className="text-sm font-medium">Фаза рейса</label>

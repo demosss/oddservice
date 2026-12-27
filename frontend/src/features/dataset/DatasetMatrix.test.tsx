@@ -8,7 +8,7 @@ function requirement(overrides: Partial<DatasetRequirement> = {}): DatasetRequir
   return {
     id: 1,
     situation_id: 1,
-    situation_code: 'day_none_small',
+    situation_code: 'day_no_small',
     phase_code: 'Ф-01',
     object_class_id: 1,
     object_class_code: 'person',
@@ -37,14 +37,26 @@ describe('DatasetMatrix', () => {
     render(<DatasetMatrix requirements={rows} field="n_min" />)
     expect(screen.getByRole('columnheader', { name: 'person' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'vessel' })).toBeInTheDocument()
-    expect(screen.getByRole('rowheader', { name: 'day_none_small' })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: 'day_no_small' })).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'day_fog_small' })).toBeInTheDocument()
     expect(screen.getAllByText('368')).toHaveLength(4)
+    expect(screen.getByRole('rowheader', { name: 'Итого по всем ситуациям' })).toBeInTheDocument()
+    expect(screen.getByTestId('dataset-total-n_min-person')).toHaveTextContent('736')
+    expect(screen.getByTestId('dataset-total-n_min-vessel')).toHaveTextContent('736')
   })
 
-  it('показывает выбранный показатель сцен', () => {
-    render(<DatasetMatrix requirements={[requirement()]} field="g_train" />)
-    expect(screen.getByText('74')).toBeInTheDocument()
+  it('показывает выбранный показатель сцен и его сумму', () => {
+    render(
+      <DatasetMatrix
+        requirements={[
+          requirement(),
+          requirement({ id: 2, situation_id: 2, situation_code: 'day_fog_small' }),
+        ]}
+        field="g_train"
+      />,
+    )
+    expect(screen.getAllByText('74')).toHaveLength(2)
+    expect(screen.getByTestId('dataset-total-g_train-person')).toHaveTextContent('148')
     expect(screen.queryByText('368')).not.toBeInTheDocument()
   })
 })

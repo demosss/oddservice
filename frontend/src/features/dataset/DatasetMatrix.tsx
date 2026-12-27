@@ -17,6 +17,14 @@ export function DatasetMatrix({
   const valueByCell = new Map(
     requirements.map((row) => [`${row.situation_code}:${row.object_class_code}`, row[field]]),
   )
+  const totals = new Map(
+    classes.map((objectClass) => [
+      objectClass,
+      requirements
+        .filter((row) => row.object_class_code === objectClass)
+        .reduce((sum, row) => sum + row[field], 0),
+    ]),
+  )
   if (requirements.length === 0) {
     return <p className="text-sm text-muted-foreground">Расчёт ещё не выполнен.</p>
   }
@@ -41,6 +49,16 @@ export function DatasetMatrix({
             </tr>
           ))}
         </tbody>
+        <tfoot className="sticky bottom-0 bg-muted font-semibold">
+          <tr className="border-t" data-testid={`dataset-matrix-total-${field}`}>
+            <th scope="row" className="sticky left-0 bg-muted px-3 py-2 text-left">Итого по всем ситуациям</th>
+            {classes.map((objectClass) => (
+              <td key={objectClass} className="px-3 py-2 text-center" data-testid={`dataset-total-${field}-${objectClass}`}>
+                {totals.get(objectClass)}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
       </table>
     </div>
   )
