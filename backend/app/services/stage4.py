@@ -999,10 +999,13 @@ def classification_parameters(db: Session, project_id: int) -> list[Parameter]:
 
 def measurement_completeness(db: Session, project: Project) -> list[dict[str, Any]]:
     """Проверяет полноту паспортов значимых параметров на всех фазах проекта."""
+    from app.services.stage4_expert import significant_parameter_codes
+
     phase_codes = project_phase_codes(db, project.id)
+    significant_codes = significant_parameter_codes(db, project.id)
     gaps: list[dict[str, Any]] = []
     for parameter in classification_parameters(db, project.id):
-        if not parameter.is_significant:
+        if parameter.code not in significant_codes:
             continue
         issues = measurement_issues(parameter, phase_codes)
         if not issues:
@@ -1024,7 +1027,7 @@ def measurement_completeness(db: Session, project: Project) -> list[dict[str, An
 
 
 def measurement_to_dict(
-    parameter: Parameter, phase_codes: list[str]
+    parameter: Parameter, phase_codes: list[str], is_significant: bool
 ) -> dict[str, Any]:
     issues = measurement_issues(parameter, phase_codes)
     return {
@@ -1032,7 +1035,7 @@ def measurement_to_dict(
         "code": parameter.code,
         "name": parameter.name,
         "layer_code": parameter.layer_code,
-        "is_significant": parameter.is_significant,
+        "is_significant": is_significant,
         "measurement": parameter.measurement or {},
         "missing": [item["key"] for item in issues],
         "missing_labels": [item["label"] for item in issues],
@@ -1131,14 +1134,17 @@ def evaluate_stage4_part1(db: Session, project: Project) -> list[dict[str, Any]]
                 problems_k3.append(f"Для фазы {phase_code} не заданы каналы (форма 4.5)")
 
     # К4. Паспорта и способы контроля заполнены для значимых параметров на каждой фазе.
+    from app.services.stage4_expert import significant_parameter_codes
+
     problems_k4: list[str] = []
+    significant_codes = significant_parameter_codes(db, project_id)
     significant = [
         parameter
         for parameter in classification_parameters(db, project_id)
-        if parameter.is_significant
+        if parameter.code in significant_codes
     ]
     if not significant:
-        problems_k4.append("Значимые параметры не определены на этапе 1")
+        problems_k4.append("Значимые параметры не определены экспертной оценкой этапа 4")
     for gap in measurement_completeness(db, project):
         problems_k4.append(gap["message"])
 
@@ -1182,7 +1188,7 @@ def _stored_criteria(progress: StageProgress | None) -> list[dict] | None:
 
 
 def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
-    """Сводка готовности этапа 4: метрики, проверки, нагрузка и критерии К1–К9."""
+    """Сводка готовности этапа 4: метрики, проверки, нагрузка и критерии К1–К10."""
     from app.services.fo import evaluate_stage4, fo_cells_view, workload_summary
 
     project_id = project.id
@@ -1216,8 +1222,11 @@ def stage4_summary(db: Session, project: Project) -> dict[str, Any]:
         .filter(ChannelAdmissibility.project_id == project_id)
         .count()
     )
+    from app.services.stage4_expert import significant_parameter_codes
+
     parameters = classification_parameters(db, project_id)
-    significant = [item for item in parameters if item.is_significant]
+    significant_codes = significant_parameter_codes(db, project_id)
+    significant = [item for item in parameters if item.code in significant_codes]
     phase_codes = project_phase_codes(db, project_id)
     complete_count = sum(
         1

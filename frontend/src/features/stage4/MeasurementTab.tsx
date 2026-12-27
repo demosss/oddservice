@@ -215,7 +215,7 @@ export function MeasurementTab({ projectId, canEdit }: MeasurementTabProps) {
           onRowClick={(row) => setSelectedId(row.id)}
           searchPlaceholder="Поиск по таблице"
           emptyTitle="Значимые параметры не заданы"
-          emptyDescription="Отметьте значимые параметры на этапе 1."
+          emptyDescription="Проведите и примите пофункциональную экспертную оценку на вкладке «Оценка значимости»."
           minWidthClassName="min-w-[1300px]"
         />
       )}

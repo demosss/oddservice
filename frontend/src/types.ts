@@ -320,6 +320,7 @@ export type ExpertRoundDecision = 'accepted' | 'repeat'
 export interface ExpertRound {
   id: number
   classification_id: number
+  function_id: number
   round_number: number
   status: 'open' | 'closed'
   m: number
@@ -369,6 +370,18 @@ export interface ExpertRoundDetail extends ExpertRound {
   parameters: ExpertRoundParameter[]
   experts: ExpertRoundExpert[]
   progress: ExpertRoundProgress
+}
+
+export interface FunctionParameter {
+  code: string
+  name: string
+  definition: string | null
+  data_type: string
+  unit: string | null
+  level: number
+  applicable: boolean
+  mean_score: number | null
+  is_significant: boolean
 }
 
 export interface ExpertRoundParameterResult {

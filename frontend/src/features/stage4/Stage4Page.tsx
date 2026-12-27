@@ -14,6 +14,7 @@ import type { Stage4Summary, TransportProfile } from '@/types'
 import { ControlStructureTab } from './ControlStructureTab'
 import { CriteriaTab } from './CriteriaTab'
 import { ElementsPathsTab } from './ElementsPathsTab'
+import { ExpertAssessmentTab } from './ExpertAssessmentTab'
 import { ExpertReviewTab } from './ExpertReviewTab'
 import { ExternalSystemsTab } from './ExternalSystemsTab'
 import { FoMatrixTab } from './FoMatrixTab'
@@ -25,6 +26,7 @@ import { STAGE4_STATUS_LABELS } from './stage4'
 
 type TabKey =
   | 'functions'
+  | 'assessment'
   | 'elements'
   | 'control'
   | 'measurement'
@@ -50,6 +52,7 @@ export function Stage4Page() {
   const tabs: { key: TabKey; label: string }[] = useMemo(
     () => [
       { key: 'functions', label: 'Функции' },
+      { key: 'assessment', label: 'Оценка значимости' },
       { key: 'elements', label: 'Элементы и пути' },
       { key: 'control', label: 'Структура управления' },
       { key: 'measurement', label: 'Измерения' },
@@ -104,7 +107,7 @@ export function Stage4Page() {
     <div className="space-y-6">
       <PageHeader
         title="Этап 4. Функции, архитектура, структура управления, ФО₀ и нагрузка"
-        description="Функциональная и физическая архитектура, наборы путей с ЕТО и кратностью r, структура управления и допустимость каналов по фазам, паспорта измерений, матрица ФО₀, нагрузка оператора, внешние системы и режим эксплуатации."
+        description="Функции и пофункциональная экспертная оценка значимости параметров, функциональная и физическая архитектура, наборы путей с ЕТО и кратностью r, структура управления и допустимость каналов по фазам, паспорта измерений, матрица ФО₀, нагрузка оператора, внешние системы и режим эксплуатации."
       >
         <div className="flex flex-wrap items-center gap-2">
           {version ? (
@@ -182,6 +185,13 @@ export function Stage4Page() {
             projectId={projectId}
             canEdit={canEdit}
             typicalFunctions={profile?.config.function_templates ?? []}
+          />
+        ) : null}
+        {tab === 'assessment' ? (
+          <ExpertAssessmentTab
+            projectId={projectId}
+            canEdit={canEdit}
+            canContribute={canContribute}
           />
         ) : null}
         {tab === 'elements' ? (

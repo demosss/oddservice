@@ -106,8 +106,10 @@ def build_dashboard(db: Session, project: Project, role: str) -> dict[str, Any]:
         parameters = (
             db.query(Parameter).filter(Parameter.classification_id == active.id).all()
         )
+        from app.services.stage4_expert import significant_parameter_codes
+
         parameters_count = len(parameters)
-        significant_count = sum(1 for item in parameters if item.is_significant)
+        significant_count = len(significant_parameter_codes(db, project.id))
 
     open_feedback = (
         db.query(func.count(StageFeedback.id))

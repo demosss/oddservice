@@ -554,3 +554,89 @@ class Stage4ReviewOut(BaseModel):
     status_label: str
     created_at: str | None = None
     closed_at: str | None = None
+
+
+class FunctionParametersUpdate(BaseModel):
+    parameter_codes: list[str] = Field(default_factory=list)
+
+
+class FunctionParameterOut(BaseModel):
+    code: str
+    name: str
+    definition: str | None
+    data_type: str
+    unit: str | None
+    level: int
+    applicable: bool
+    mean_score: float | None = None
+    is_significant: bool = False
+
+
+class ExpertRoundOut(BaseModel):
+    id: int
+    classification_id: int
+    function_id: int
+    round_number: int
+    status: str
+    m: int
+    n: int
+    kendall_w: float | None
+    chi_square: float | None
+    p_value: float | None
+    decision: str | None
+    closed_at: datetime | None
+    created_by_id: int | None
+    created_at: datetime
+
+
+class ExpertScoreIn(BaseModel):
+    parameter_code: str = ""
+    score: int | None = None
+    comment: str | None = None
+
+
+class ExpertScoresIn(BaseModel):
+    expert_name: str = ""
+    scores: list[ExpertScoreIn] = Field(default_factory=list)
+
+
+class ExpertScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    round_id: int
+    expert_name: str
+    parameter_code: str
+    score: int
+    comment: str | None
+    created_at: datetime
+
+
+class ExpertRoundExpertOut(BaseModel):
+    expert_name: str
+    scores: list[ExpertScoreOut]
+    completed: bool
+
+
+class ExpertRoundDetailOut(ExpertRoundOut):
+    parameters: list[dict[str, Any]]
+    experts: list[ExpertRoundExpertOut]
+    progress: dict[str, int]
+
+
+class ExpertRoundParameterOut(BaseModel):
+    code: str
+    name: str
+    mean_score: float | None
+    is_significant: bool
+
+
+class ExpertRoundCloseOut(BaseModel):
+    kendall_w: float
+    chi_square: float
+    p_value: float
+    decision: str
+    m: int
+    n: int
+    parameters: list[ExpertRoundParameterOut]
+    protocol: dict[str, Any]

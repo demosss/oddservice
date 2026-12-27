@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CircleDashed, ClipboardCheck, FlaskConical, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, CircleDashed, ClipboardCheck, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { CriteriaPanel } from '@/components/common/CriteriaPanel'
@@ -18,19 +18,17 @@ import { cn } from '@/lib/utils'
 import type { Stage1Overview, StageProgress } from '@/types'
 
 import { ChecklistTab } from './ChecklistTab'
-import { ExpertTab } from './ExpertTab'
+import { ClassificationVersionTab } from './ClassificationVersionTab'
 import { HazardousTab } from './HazardousTab'
-import { SignificantTab } from './SignificantTab'
-import { DECISION_LABELS, formatNumber, STAGE1_STATUS_LABELS } from './stage1'
+import { formatNumber, STAGE1_STATUS_LABELS } from './stage1'
 
-type TabKey = 'overview' | 'checklists' | 'hazardous' | 'experts' | 'significant'
+type TabKey = 'overview' | 'checklists' | 'hazardous' | 'version'
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'overview', label: 'Обзор' },
   { key: 'checklists', label: 'Контрольные списки' },
   { key: 'hazardous', label: 'Опасные сочетания' },
-  { key: 'experts', label: 'Экспертная оценка' },
-  { key: 'significant', label: 'Значимые параметры и версия' },
+  { key: 'version', label: 'Версия классификации' },
 ]
 
 const EDIT_ROLES = ['owner', 'manager', 'analyst']
@@ -106,7 +104,7 @@ export function Stage1Page() {
     <div className="space-y-6">
       <PageHeader
         title="Этап 1. Определение классификации параметров ОЭП"
-        description="Контрольные списки полноты, опасные сочетания условий, экспертная оценка значимости параметров, версия классификации и правило расширения."
+        description="Базовая классификация параметров, контрольные списки полноты, опасные сочетания условий, версия классификации и правило расширения."
       >
         <div className="flex flex-wrap items-center gap-2">
           {overview.classification_version ? (
@@ -128,7 +126,7 @@ export function Stage1Page() {
           <AlertDescription>
             <p>
               Для выполнения этапа 1 создайте классификацию параметров. После создания будут доступны
-              контрольные списки, опасные сочетания и экспертная оценка.
+              контрольные списки и опасные сочетания.
             </p>
             <Button asChild size="sm" className="mt-3">
               <Link to={`/projects/${projectId}/classification`}>Перейти к классификации</Link>
@@ -189,18 +187,8 @@ export function Stage1Page() {
             onChanged={reload}
           />
         ) : null}
-        {tab === 'experts' && overview.classification_id ? (
-          <ExpertTab
-            projectId={projectId}
-            classificationId={overview.classification_id}
-            rounds={overview.rounds}
-            canEdit={canEdit}
-            canContribute={project.role !== 'viewer'}
-            onChanged={reload}
-          />
-        ) : null}
-        {tab === 'significant' && overview.classification_id ? (
-          <SignificantTab
+        {tab === 'version' && overview.classification_id ? (
+          <ClassificationVersionTab
             projectId={projectId}
             classificationId={overview.classification_id}
             overview={overview}
@@ -230,9 +218,7 @@ interface OverviewTabProps {
 }
 
 function OverviewTab({ overview, canApprove, approving, onApprove }: OverviewTabProps) {
-  const { kappa, rounds } = overview
-  const latestRound = rounds[0]
-  const decisionLabel = latestRound?.decision ? DECISION_LABELS[latestRound.decision] : null
+  const { kappa } = overview
   return (
     <div className="space-y-6">
       <CriteriaPanel
@@ -244,7 +230,7 @@ function OverviewTab({ overview, canApprove, approving, onApprove }: OverviewTab
         onApprove={onApprove}
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
@@ -261,9 +247,7 @@ function OverviewTab({ overview, canApprove, approving, onApprove }: OverviewTab
                 <CircleDashed className="ml-2 inline h-5 w-5 text-muted-foreground" aria-label="Полнота не подтверждена" />
               )}
             </p>
-            <p className="text-muted-foreground">
-              Принято пунктов: {kappa.accepted} из {kappa.total}.
-            </p>
+            <p className="text-muted-foreground">Принято пунктов: {kappa.accepted} из {kappa.total}.</p>
             <p className="text-muted-foreground">
               Списков: {kappa.checklists} (требуется не менее {kappa.checklists_min}).
             </p>
@@ -281,46 +265,6 @@ function OverviewTab({ overview, canApprove, approving, onApprove }: OverviewTab
             <p className="text-muted-foreground">
               Зафиксированные сочетания формы 1.5 с ограничениями и обоснованием механизмом.
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium">
-              <FlaskConical className="h-4 w-4 text-primary" />
-              Экспертная оценка
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {latestRound ? (
-              <>
-                <p className="text-2xl font-semibold">
-                  Тур {latestRound.round_number}
-                  {decisionLabel ? (
-                    <Badge variant={latestRound.decision === 'accepted' ? 'default' : 'secondary'} className="ml-2 align-middle">
-                      {decisionLabel}
-                    </Badge>
-                  ) : (
-                    <Badge variant="muted" className="ml-2 align-middle">
-                      Открыт
-                    </Badge>
-                  )}
-                </p>
-                <p className="text-muted-foreground">
-                  W = {formatNumber(latestRound.kendall_w, 3)}, χ² = {formatNumber(latestRound.chi_square, 3)}, p ={' '}
-                  {formatNumber(latestRound.p_value, 4)}.
-                </p>
-                <p className="text-muted-foreground">
-                  Экспертов: {latestRound.m}, параметров: {latestRound.n}.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-2xl font-semibold">Тур не проводился</p>
-                <p className="text-muted-foreground">
-                  Создайте тур экспертной оценки на вкладке «Экспертная оценка».
-                </p>
-              </>
-            )}
           </CardContent>
         </Card>
       </div>

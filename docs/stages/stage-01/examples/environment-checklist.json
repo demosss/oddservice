@@ -1,0 +1,58 @@
+{
+  "format": "oep.checklist",
+  "format_version": 1,
+  "checklist": {
+    "title": "Контрольный список внешней среды",
+    "source": "Тестовый пример: анализ условий эксплуатации"
+  },
+  "items": [
+    {
+      "number": 1,
+      "text": "Ограниченная видимость из-за осадков, тумана или тёмного времени суток",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 2,
+      "text": "Сильный ветер и резкие порывы ветра",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 3,
+      "text": "Осадки и состояние поверхности пути или акватории",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 4,
+      "text": "Экстремально высокая или низкая температура окружающей среды",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 5,
+      "text": "Недостаточная или чрезмерная освещённость рабочей зоны",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 6,
+      "text": "Присутствие и поведение других участников движения и людей",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    }
+  ]
+}

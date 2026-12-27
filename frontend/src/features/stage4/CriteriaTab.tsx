@@ -52,7 +52,7 @@ export function CriteriaTab({ projectId, canApprove, summary, loading }: Criteri
       <div>
         <h2 className="text-lg font-semibold">Критерии завершения этапа 4 и утверждение</h2>
         <p className="text-sm text-muted-foreground">
-          Этап утверждается в версии 1.0.0 только после выполнения всех критериев К1–К9.
+          Этап утверждается в версии 1.0.0 только после выполнения всех критериев К1–К10.
         </p>
       </div>
 
@@ -97,7 +97,7 @@ export function CriteriaTab({ projectId, canApprove, summary, loading }: Criteri
         approving={approveMutation.isPending}
         onApprove={() => setConfirmApprove(true)}
         title="Критерии завершения этапа 4"
-        description={`Выполнено критериев: ${passedCriteria} из ${summary.criteria.length}. Этап утверждается только после выполнения всех критериев К1–К9.`}
+        description={`Выполнено критериев: ${passedCriteria} из ${summary.criteria.length}. Этап утверждается только после выполнения всех критериев К1–К10.`}
         approveLabel="Утвердить этап 4 (версия 1.0.0)"
         approvedLabel="Этап 4 утверждён"
         pendingNote="Утверждение фиксирует результаты этапа 4 в версии 1.0.0 и открывает переход к этапу 5."

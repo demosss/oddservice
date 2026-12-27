@@ -1079,7 +1079,9 @@ def check_completeness(statements: list[dict[str, Any]], ctx: CheckContext) -> G
     pairs = ctx.pairs
     scope = len(pairs)
     result = GroupResult("completeness", scope)
-    significant = {code for code, parameter in ctx.parameters.items() if parameter.is_significant}
+    significant = {
+        code for pair in pairs for code in (pair.significant_attributes or [])
+    }
     result.extra["pairs"] = []
     if not pairs:
         result.violations.append(
@@ -1110,10 +1112,9 @@ def check_completeness(statements: list[dict[str, Any]], ctx: CheckContext) -> G
         for item in items:
             if clean_text(item.get("kind")) in CONSTRAINT_KINDS:
                 mentioned |= mentioned_parameters(item.get("expression"))
-        if pair.significant_attributes:
-            bound = {code for code in pair.significant_attributes if code in significant}
-        else:
-            bound = set(significant)
+        bound = {
+            code for code in (pair.significant_attributes or []) if code in ctx.parameters
+        }
         bound |= mentioned & significant
         covered = bound & mentioned
         missing = sorted(bound - mentioned)

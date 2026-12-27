@@ -250,29 +250,15 @@ def _parameter_map(classification_parameters: Any) -> dict[str, Parameter]:
     }
 
 
-def _significant_attributes(function: Function | None, parameters: list[Parameter]) -> list[str]:
+def _significant_attributes(
+    db: Session, function: Function | None, parameters: list[Parameter]
+) -> list[str]:
     if function is None:
         return []
-    names = {clean_text(function.name).casefold(), clean_text(function.code).casefold()}
-    names.discard("")
-    result: list[str] = []
-    for parameter in parameters:
-        if not parameter.is_significant:
-            continue
-        text = clean_text(parameter.typical_functions)
-        if not text:
-            continue
-        tokens = {
-            token.strip().casefold()
-            for token in re.split(r"[,;\n]", text)
-            if token.strip()
-        }
-        matched = bool(tokens & names) or any(
-            name and name in text.casefold() for name in names
-        )
-        if matched and parameter.code not in result:
-            result.append(parameter.code)
-    return result
+    from app.services.stage4_expert import function_significant_parameter_codes
+
+    significant = function_significant_parameter_codes(db, function)
+    return [parameter.code for parameter in parameters if parameter.code in significant]
 
 
 def _scope_matches(scope: list[str], candidates: list[str]) -> bool:
@@ -364,7 +350,7 @@ def generate_pairs(db: Session, project: Project) -> dict[str, Any]:
         pair.correction_code = correction[:50] if correction else None
         pair.is_critical = is_critical
         pair.priority = pair_priority(cell.mode, is_critical, correction)
-        pair.significant_attributes = _significant_attributes(function, parameters)
+        pair.significant_attributes = _significant_attributes(db, function, parameters)
         if cell.mode == "НУ" and not clean_text(pair.notes):
             supervision = clean_text(function.supervision) if function is not None else ""
             pair.notes = (

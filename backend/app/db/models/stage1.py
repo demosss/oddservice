@@ -79,6 +79,10 @@ class ExpertRound(Base):
     classification_id: Mapped[int] = mapped_column(
         ForeignKey("classifications.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    function_id: Mapped[int | None] = mapped_column(
+        ForeignKey("functions.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    parameter_codes: Mapped[list | None] = mapped_column(JSON, nullable=True)
     round_number: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
     m: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

@@ -37,6 +37,11 @@ from app.services.stage4 import (
     evaluate_stage4_part1,
     project_phase_codes,
 )
+from app.services.stage4_expert import (
+    expert_assessment_problems,
+    expertise_snapshot,
+    function_significant_parameter_codes,
+)
 
 MODE_RANK = {"ВЫКЛ": 0, "НУ": 1, "КУ": 2, "ОА": 3}
 CONSTRAINT_CODES = {
@@ -240,16 +245,16 @@ def _evaluate_cells(
         for record in admissibility
         if record.ku_with_center_supervision_allowed
     }
-    significant = [
-        parameter
-        for parameter in classification_parameters(db, project_id)
-        if parameter.is_significant
-    ]
+    parameters = classification_parameters(db, project_id)
 
     expected: set[tuple[str, str]] = set()
     violations: list[dict[str, Any]] = []
     per_cell: dict[tuple[str, str], tuple[list[str], list[str]]] = {}
     for function in functions:
+        significant_codes = function_significant_parameter_codes(db, function)
+        significant = [
+            parameter for parameter in parameters if parameter.code in significant_codes
+        ]
         for phase_code in _applicable_phases(function, all_phases):
             key = (function.code, phase_code)
             expected.add(key)
@@ -1115,7 +1120,7 @@ def review4_to_dict(review: StageExpertReview) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Критерии К1–К9, снимок и утверждение
+# Критерии К1–К10, снимок и утверждение
 # ---------------------------------------------------------------------------
 
 
@@ -1126,7 +1131,7 @@ def _cell_violation_text(item: dict[str, Any]) -> str:
 
 
 def evaluate_stage4(db: Session, project: Project) -> list[dict[str, Any]]:
-    """Проверяет критерии завершения К1–К9 этапа 4."""
+    """Проверяет критерии завершения К1–К10 этапа 4."""
     project_id = project.id
     criteria = list(evaluate_stage4_part1(db, project))
 
@@ -1256,6 +1261,16 @@ def evaluate_stage4(db: Session, project: Project) -> list[dict[str, Any]]:
             "Экспертные замечания сняты. Результаты этапа 4 готовы к утверждению версии 1.0.0",
         )
     )
+
+    # К10. Для каждой функции принят тур и рассчитана значимость применимых параметров.
+    criteria.append(
+        _criterion(
+            "К10",
+            "Для каждой функции проведена и принята экспертная оценка значимости параметров",
+            expert_assessment_problems(db, project),
+            "Для каждой функции принят тур, рассчитаны оценки и значимость применимых параметров",
+        )
+    )
     return criteria
 
 
@@ -1298,11 +1313,12 @@ def stage4_fo_snapshot(db: Session, project: Project) -> dict[str, Any]:
         "external_systems": [external_system_to_dict(record) for record in systems],
         "operation_modes": [operation_mode_to_dict(record) for record in modes],
         "expert_reviews": [review4_to_dict(review) for review in reviews],
+        "expert_assessment": expertise_snapshot(db, project),
     }
 
 
 def approve_stage4(db: Session, project: Project, user: User) -> StageProgress:
-    """Утверждает результаты этапа 4 версии 1.0.0 при выполнении критериев К1–К9."""
+    """Утверждает результаты этапа 4 версии 1.0.0 при выполнении критериев К1–К10."""
     criteria = evaluate_stage4(db, project)
     failed = [item for item in criteria if not item["passed"]]
     if failed:

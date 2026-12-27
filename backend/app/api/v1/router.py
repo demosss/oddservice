@@ -11,6 +11,7 @@ from app.api.v1 import (
     stage2,
     stage3,
     stage4,
+    stage4_expert,
     stage5,
     stage6,
     stage7,
@@ -41,6 +42,9 @@ api_router.include_router(
 )
 api_router.include_router(
     stage4.router, dependencies=[Depends(stage_activity_dependency("4"))]
+)
+api_router.include_router(
+    stage4_expert.router, dependencies=[Depends(stage_activity_dependency("4"))]
 )
 api_router.include_router(
     stage5.router, dependencies=[Depends(stage_activity_dependency("5"))]

@@ -1,0 +1,66 @@
+{
+  "format": "oep.checklist",
+  "format_version": 1,
+  "checklist": {
+    "title": "Контрольный список инфраструктуры и связи",
+    "source": "Тестовый пример: обследование инфраструктуры"
+  },
+  "items": [
+    {
+      "number": 1,
+      "text": "Доступность и точность спутниковой навигации",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 2,
+      "text": "Наличие и состояние навигационных ориентиров, знаков и обозначений",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 3,
+      "text": "Непрерывность зоны покрытия используемых каналов связи",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 4,
+      "text": "Задержка передачи данных и потери пакетов в канале связи",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 5,
+      "text": "Актуальность и полнота картографических данных",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 6,
+      "text": "Наличие мест безопасной остановки или убежищ",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 7,
+      "text": "Возможность доступа обслуживающего персонала к транспортному средству",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    }
+  ]
+}

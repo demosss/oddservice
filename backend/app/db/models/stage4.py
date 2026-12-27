@@ -43,6 +43,43 @@ class Function(Base):
     )
 
 
+class FunctionParameter(Base):
+    __tablename__ = "function_parameters"
+    __table_args__ = (
+        UniqueConstraint("function_id", "parameter_code", name="uq_function_parameter"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    function_id: Mapped[int] = mapped_column(
+        ForeignKey("functions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    parameter_code: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class FunctionParameterSignificance(Base):
+    __tablename__ = "function_parameter_significance"
+    __table_args__ = (
+        UniqueConstraint(
+            "function_id", "parameter_code", name="uq_function_parameter_significance"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    function_id: Mapped[int] = mapped_column(
+        ForeignKey("functions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    parameter_code: Mapped[str] = mapped_column(String(100), nullable=False)
+    mean_score: Mapped[float] = mapped_column(Float, nullable=False)
+    is_significant: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    expert_round_id: Mapped[int | None] = mapped_column(
+        ForeignKey("expert_rounds.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class SystemElement(Base):
     __tablename__ = "system_elements"
     __table_args__ = (UniqueConstraint("project_id", "code", name="uq_system_element_code"),)

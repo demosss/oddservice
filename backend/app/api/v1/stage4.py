@@ -112,6 +112,7 @@ from app.services.stage4 import (
     validate_function,
     validate_path_set,
 )
+from app.services.stage4_expert import significant_parameter_codes
 
 router = APIRouter(tags=["stage4"])
 
@@ -820,7 +821,11 @@ def list_measurement(
     project, _ = get_project_access(db, project_id, user)
     phase_codes = project_phase_codes(db, project.id)
     return [
-        MeasurementItemOut(**measurement_to_dict(parameter, phase_codes))
+        MeasurementItemOut(**measurement_to_dict(
+                parameter,
+                phase_codes,
+                parameter.code in significant_parameter_codes(db, project.id),
+            ))
         for parameter in classification_parameters(db, project.id)
     ]
 
@@ -866,7 +871,11 @@ def update_measurement(
     db.commit()
     db.refresh(parameter)
     phase_codes = project_phase_codes(db, project.id)
-    return MeasurementItemOut(**measurement_to_dict(parameter, phase_codes))
+    return MeasurementItemOut(**measurement_to_dict(
+                parameter,
+                phase_codes,
+                parameter.code in significant_parameter_codes(db, project.id),
+            ))
 
 
 @router.get("/projects/{project_id}/stage4/summary", response_model=Stage4SummaryOut)

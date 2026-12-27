@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Loader2, Save, Send, Star } from 'lucide-react'
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Loader2, Save, Send } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { DataTable, type DataTableColumn } from '@/components/common/DataTable'
 import { FormField } from '@/components/common/FormField'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -19,14 +17,11 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
-import type { Parameter, PublishResponse, Stage1Overview } from '@/types'
+import type { PublishResponse, Stage1Overview } from '@/types'
 
-import { formatNumber } from './stage1'
-
-interface SignificantTabProps {
+interface ClassificationVersionTabProps {
   projectId: number
   classificationId: number
   overview: Stage1Overview
@@ -34,31 +29,18 @@ interface SignificantTabProps {
   onChanged: () => void
 }
 
-export function SignificantTab({
+export function ClassificationVersionTab({
   projectId,
   classificationId,
   overview,
   canEdit,
   onChanged,
-}: SignificantTabProps) {
+}: ClassificationVersionTabProps) {
   const queryClient = useQueryClient()
   const [extensionRule, setExtensionRule] = useState(overview.extension_rule ?? '')
   const [basis, setBasis] = useState('Этап 1')
   const [note, setNote] = useState('')
   const [publishedVersion, setPublishedVersion] = useState<string | null>(null)
-
-  const parametersQuery = useQuery({
-    queryKey: ['classification', classificationId, 'parameters'],
-    queryFn: () => api.get<Parameter[]>(`/classifications/${classificationId}/parameters`),
-  })
-
-  const significantParameters = useMemo(
-    () =>
-      (parametersQuery.data ?? [])
-        .filter((parameter) => parameter.level > 0 && parameter.is_significant)
-        .sort((a, b) => (b.significance_score ?? 0) - (a.significance_score ?? 0) || a.code.localeCompare(b.code)),
-    [parametersQuery.data],
-  )
 
   const ruleMutation = useMutation({
     mutationFn: () =>
@@ -95,98 +77,29 @@ export function SignificantTab({
     },
   })
 
-  const columns: DataTableColumn<Parameter>[] = [
-    {
-      key: 'code',
-      header: 'Идентификатор параметра',
-      render: (row) => <span className="font-mono">{row.code}</span>,
-      sortValue: (row) => row.code,
-    },
-    {
-      key: 'name',
-      header: 'Название',
-      render: (row) => row.name,
-      sortValue: (row) => row.name,
-    },
-    {
-      key: 'layer',
-      header: 'Слой',
-      render: (row) => <Badge variant="outline">{row.layer_code}</Badge>,
-      sortValue: (row) => row.layer_code,
-    },
-    {
-      key: 'score',
-      header: 'Средняя оценка',
-      render: (row) => (
-        <span className="font-medium">{formatNumber(row.significance_score, 2)}</span>
-      ),
-      sortValue: (row) => row.significance_score ?? 0,
-    },
-  ]
-
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Star className="h-4 w-4 text-amber-500" />
-                Значимые параметры
-              </CardTitle>
-              <CardDescription>
-                Значимым считается параметр со средней оценкой не ниже порога (по умолчанию 3,5). Все
-                параметры сохраняются в классификации, включая незначимые.
-              </CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/projects/${projectId}/classification?classification=${classificationId}`}>
-                <ExternalLink className="h-4 w-4" />
-                Перейти к классификации
-              </Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {parametersQuery.isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : parametersQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>Не удалось загрузить параметры</AlertTitle>
-              <AlertDescription>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => parametersQuery.refetch()}>
-                  Повторить
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <DataTable
-              data={significantParameters}
-              columns={columns}
-              getRowKey={(row) => row.id}
-              searchPlaceholder="Поиск по значимым параметрам…"
-              searchValue={(row) => `${row.code} ${row.name} ${row.layer_code}`}
-              emptyTitle="Значимые параметры не рассчитаны"
-              emptyDescription="Проведите и примите тур экспертной оценки, чтобы рассчитать средние оценки и значимые параметры."
-              minWidthClassName="min-w-[720px]"
-            />
-          )}
-        </CardContent>
-      </Card>
+      <Alert>
+        <AlertTitle>Значимость определяется на этапе 4</AlertTitle>
+        <AlertDescription>
+          После создания функций выберите применимые параметры и проведите отдельный экспертный тур
+          для каждой функции. На этапе 1 публикуется базовая классификация без общей оценки значимости.
+        </AlertDescription>
+      </Alert>
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Правило расширения классификации</CardTitle>
           <CardDescription>
             Порядок добавления параметров при последующих этапах и в расширениях области эксплуатации.
-            Заполненное правило требуется для критерия К7.
+            Заполненное правило требуется для критерия К6.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <FormField
             label="Правило расширения классификации"
             htmlFor="extension-rule"
-            hint="Например, новый параметр добавляется через шаг 1.2, затем проходят шаги 1.3–1.6 и при необходимости 1.8."
+            hint="Например, новый параметр добавляется в базовую классификацию, затем повторяются контрольные списки и пофункциональная оценка на этапе 4."
           >
             <Textarea
               id="extension-rule"
@@ -204,11 +117,7 @@ export function SignificantTab({
             onClick={() => ruleMutation.mutate()}
             disabled={!canEdit || ruleMutation.isPending}
           >
-            {ruleMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
+            {ruleMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Сохранить
           </Button>
         </CardFooter>
@@ -220,8 +129,7 @@ export function SignificantTab({
             <div>
               <CardTitle className="text-base">Версия классификации</CardTitle>
               <CardDescription>
-                Публикация фиксирует версию классификации и снимок параметров. Основание по умолчанию –
-                «Этап 1».
+                Публикация фиксирует версию базовой классификации и снимок параметров.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -230,9 +138,7 @@ export function SignificantTab({
                   v{overview.classification_version}
                 </Badge>
               ) : null}
-              {overview.classification_status ? (
-                <StatusBadge status={overview.classification_status} />
-              ) : null}
+              {overview.classification_status ? <StatusBadge status={overview.classification_status} /> : null}
             </div>
           </div>
         </CardHeader>
@@ -276,11 +182,7 @@ export function SignificantTab({
             onClick={() => publishMutation.mutate()}
             disabled={!canEdit || publishMutation.isPending}
           >
-            {publishMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
+            {publishMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Опубликовать версию
           </Button>
         </CardFooter>

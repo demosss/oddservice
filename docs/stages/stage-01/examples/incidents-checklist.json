@@ -1,0 +1,66 @@
+{
+  "format": "oep.checklist",
+  "format_version": 1,
+  "checklist": {
+    "title": "Контрольный список по происшествиям и экспертному опыту",
+    "source": "Тестовый пример: анализ происшествий и экспертный опрос"
+  },
+  "items": [
+    {
+      "number": 1,
+      "text": "Потеря связи с удалённым центром управления или сопровождения",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 2,
+      "text": "Загрязнение, повреждение или частичная потеря работоспособности датчиков",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 3,
+      "text": "Некорректное обнаружение или классификация препятствия",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 4,
+      "text": "Неожиданные или непредсказуемые действия человека в рабочей зоне",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 5,
+      "text": "Препятствие полностью блокирует намеченный маршрут",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 6,
+      "text": "Резервный режим или резервное оборудование недоступны",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    },
+    {
+      "number": 7,
+      "text": "Необходимость действий обслуживающего персонала или аварийных служб",
+      "answer": null,
+      "parameter_code": null,
+      "justification": null,
+      "expert": null
+    }
+  ]
+}

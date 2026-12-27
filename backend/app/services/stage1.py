@@ -471,8 +471,7 @@ def _criterion(code: str, title: str, problems: list[str], success: str) -> dict
 def evaluate_stage1(
     db: Session, project: Project, classification: Classification
 ) -> list[dict]:
-    """Проверяет критерии завершения К1–К7 этапа 1."""
-    settings = effective_settings(project)
+    """Проверяет критерии завершения К1–К6 этапа 1."""
     parameters = (
         db.query(Parameter)
         .filter(Parameter.classification_id == classification.id)
@@ -597,49 +596,12 @@ def evaluate_stage1(
             f"κ = {kappa_info['kappa']:.3f}. Требуется κ = 1"
         )
 
-    # К6. Экспертная оценка.
+    # К6. Публикация и правило расширения.
     problems_k6: list[str] = []
-    accepted_round = (
-        db.query(ExpertRound)
-        .filter(
-            ExpertRound.classification_id == classification.id,
-            ExpertRound.status == "closed",
-            ExpertRound.decision == "accepted",
-        )
-        .order_by(ExpertRound.round_number.desc(), ExpertRound.id.desc())
-        .first()
-    )
-    experts_min = int(settings.get("experts_min", 5))
-    w_min = float(settings.get("kendall_w_min", 0.5))
-    p_max = float(settings.get("p_value_max", 0.05))
-    if accepted_round is None:
-        problems_k6.append("Нет принятого тура экспертной оценки")
-    else:
-        if accepted_round.m < experts_min or accepted_round.m < 5:
-            problems_k6.append(
-                f"В принятом туре недостаточно экспертов: {accepted_round.m}, требуется не менее {max(experts_min, 5)}"
-            )
-        if accepted_round.n < 5:
-            problems_k6.append("В принятом туре оценено менее 5 параметров")
-        if accepted_round.kendall_w is None or accepted_round.kendall_w < w_min:
-            problems_k6.append("Коэффициент конкордации W ниже порога")
-        if accepted_round.p_value is None or not accepted_round.p_value < p_max:
-            problems_k6.append("Значение p не ниже порога значимости")
-        without_scores = [
-            item.code for item in detail_parameters if item.significance_score is None
-        ]
-        if without_scores:
-            problems_k6.append(
-                "Не рассчитаны средние оценки для параметров: "
-                f"{_short_codes(without_scores)}"
-            )
-
-    # К7. Публикация и правило расширения.
-    problems_k7: list[str] = []
     if classification.status != "published":
-        problems_k7.append("Классификация не опубликована")
+        problems_k6.append("Классификация не опубликована")
     if not (classification.extension_rule and classification.extension_rule.strip()):
-        problems_k7.append("Не заполнено правило расширения классификации")
+        problems_k6.append("Не заполнено правило расширения классификации")
 
     return [
         _criterion(
@@ -677,14 +639,8 @@ def evaluate_stage1(
         ),
         _criterion(
             "К6",
-            "Принятый тур экспертной оценки",
-            problems_k6,
-            "Принятый тур экспертной оценки выполнен, значимые параметры рассчитаны",
-        ),
-        _criterion(
-            "К7",
             "Классификация опубликована, правило расширения заполнено",
-            problems_k7,
+            problems_k6,
             "Классификация опубликована, правило расширения заполнено",
         ),
     ]
@@ -693,7 +649,7 @@ def evaluate_stage1(
 def approve_stage1(
     db: Session, project: Project, classification: Classification, user: User
 ) -> StageProgress:
-    """Утверждает этап 1 при выполнении всех критериев К1–К7."""
+    """Утверждает этап 1 при выполнении всех критериев К1–К6."""
     criteria = evaluate_stage1(db, project, classification)
     failed = [item for item in criteria if not item["passed"]]
     if failed:
@@ -740,8 +696,7 @@ def stage1_overview(
                 ("К3", "Тип, единицы, область значений и способ задания"),
                 ("К4", "Паспорт параметра и расчётные модели"),
                 ("К5", "Контрольные списки пройдены, κ = 1"),
-                ("К6", "Принятый тур экспертной оценки"),
-                ("К7", "Классификация опубликована, правило расширения заполнено"),
+                ("К6", "Классификация опубликована, правило расширения заполнено"),
             )
         ]
         progress_payload = {
