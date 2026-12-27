@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Save, Send } from 'lucide-react'
+import { Loader2, Send } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/components/common/FormField'
@@ -17,7 +17,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
 import type { PublishResponse, Stage1Overview } from '@/types'
 
@@ -37,26 +36,9 @@ export function ClassificationVersionTab({
   onChanged,
 }: ClassificationVersionTabProps) {
   const queryClient = useQueryClient()
-  const [extensionRule, setExtensionRule] = useState(overview.extension_rule ?? '')
   const [basis, setBasis] = useState('Этап 1')
   const [note, setNote] = useState('')
   const [publishedVersion, setPublishedVersion] = useState<string | null>(null)
-
-  const ruleMutation = useMutation({
-    mutationFn: () =>
-      api.patch<{ extension_rule: string | null }>(
-        `/classifications/${classificationId}/extension-rule`,
-        { extension_rule: extensionRule.trim() },
-      ),
-    onSuccess: () => {
-      toast.success('Правило расширения классификации сохранено')
-      queryClient.invalidateQueries({ queryKey: ['classification', classificationId] })
-      onChanged()
-    },
-    onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : 'Не удалось сохранить правило расширения')
-    },
-  })
 
   const publishMutation = useMutation({
     mutationFn: () =>
@@ -79,50 +61,6 @@ export function ClassificationVersionTab({
 
   return (
     <div className="space-y-6">
-      <Alert>
-        <AlertTitle>Значимость определяется на этапе 4</AlertTitle>
-        <AlertDescription>
-          После создания функций выберите применимые параметры и проведите отдельный экспертный тур
-          для каждой функции. На этапе 1 публикуется базовая классификация без общей оценки значимости.
-        </AlertDescription>
-      </Alert>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Правило расширения классификации</CardTitle>
-          <CardDescription>
-            Порядок добавления параметров при последующих этапах и в расширениях области эксплуатации.
-            Заполненное правило требуется для критерия К6.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FormField
-            label="Правило расширения классификации"
-            htmlFor="extension-rule"
-            hint="Например, новый параметр добавляется в базовую классификацию, затем повторяются контрольные списки и пофункциональная оценка на этапе 4."
-          >
-            <Textarea
-              id="extension-rule"
-              rows={4}
-              value={extensionRule}
-              onChange={(event) => setExtensionRule(event.target.value)}
-              disabled={!canEdit}
-              maxLength={5000}
-            />
-          </FormField>
-        </CardContent>
-        <CardFooter className="justify-end">
-          <Button
-            type="button"
-            onClick={() => ruleMutation.mutate()}
-            disabled={!canEdit || ruleMutation.isPending}
-          >
-            {ruleMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Сохранить
-          </Button>
-        </CardFooter>
-      </Card>
-
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">

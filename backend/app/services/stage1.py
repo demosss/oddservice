@@ -289,7 +289,7 @@ def checklist_kappa(db: Session, classification_id: int) -> dict:
         }
     project = classification.project
     settings = effective_settings(project)
-    checklists_min = int(settings.get("checklists_min", 2))
+    checklists_min = int(settings.get("checklists_min", 1))
     checklists = (
         db.query(Checklist)
         .filter(Checklist.classification_id == classification_id)
@@ -596,12 +596,10 @@ def evaluate_stage1(
             f"κ = {kappa_info['kappa']:.3f}. Требуется κ = 1"
         )
 
-    # К6. Публикация и правило расширения.
+    # К6. Публикация.
     problems_k6: list[str] = []
     if classification.status != "published":
         problems_k6.append("Классификация не опубликована")
-    if not (classification.extension_rule and classification.extension_rule.strip()):
-        problems_k6.append("Не заполнено правило расширения классификации")
 
     return [
         _criterion(
@@ -639,9 +637,9 @@ def evaluate_stage1(
         ),
         _criterion(
             "К6",
-            "Классификация опубликована, правило расширения заполнено",
+            "Классификация опубликована",
             problems_k6,
-            "Классификация опубликована, правило расширения заполнено",
+            "Классификация опубликована",
         ),
     ]
 
@@ -696,7 +694,7 @@ def stage1_overview(
                 ("К3", "Тип, единицы, область значений и способ задания"),
                 ("К4", "Паспорт параметра и расчётные модели"),
                 ("К5", "Контрольные списки пройдены, κ = 1"),
-                ("К6", "Классификация опубликована, правило расширения заполнено"),
+                ("К6", "Классификация опубликована"),
             )
         ]
         progress_payload = {
@@ -716,7 +714,7 @@ def stage1_overview(
             "criteria": criteria,
             "kappa": {
                 "checklists": 0,
-                "checklists_min": int(effective_settings(project).get("checklists_min", 2)),
+                "checklists_min": int(effective_settings(project).get("checklists_min", 1)),
                 "items": 0,
                 "total": 0,
                 "accepted": 0,

@@ -104,7 +104,7 @@ export function Stage1Page() {
     <div className="space-y-6">
       <PageHeader
         title="Этап 1. Определение классификации параметров ОЭП"
-        description="Базовая классификация параметров, контрольные списки полноты, опасные сочетания условий, версия классификации и правило расширения."
+        description="Базовая классификация параметров, контрольные списки полноты, опасные сочетания условий и версия классификации."
       >
         <div className="flex flex-wrap items-center gap-2">
           {overview.classification_version ? (

@@ -59,7 +59,7 @@ const exportPayload = {
 
 const kappa: Stage1Kappa = {
   checklists: 1,
-  checklists_min: 2,
+  checklists_min: 1,
   items: 1,
   total: 1,
   accepted: 0,

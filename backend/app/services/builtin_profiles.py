@@ -132,7 +132,7 @@ DEFAULT_SETTINGS = {
     "transfer_time_seconds": 60,
     "exposure_years_min": 10,
     "experts_min": 5,
-    "checklists_min": 2,
+    "checklists_min": 1,
     "kappa_min": 1.0,
     "completeness_target": 1.0,
     "coverage_pairs_target": 1.0,

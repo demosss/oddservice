@@ -395,8 +395,7 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
             </Alert>
           ) : !selectedChecklist ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Контрольные списки ещё не созданы. Добавьте не менее двух независимых списков разного
-              происхождения.
+              Контрольные списки ещё не созданы. Добавьте первый контрольный список.
             </p>
           ) : selectedChecklist.items.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
