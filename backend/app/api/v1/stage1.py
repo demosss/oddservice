@@ -19,6 +19,7 @@ from app.db.models import (
 )
 from app.schemas.stage1 import (
     ChecklistCreate,
+    ChecklistItemIn,
     ChecklistItemOut,
     ChecklistItemUpdate,
     ChecklistOut,
@@ -513,6 +514,84 @@ def delete_checklist(checklist_id: int, db: DbSession, user: CurrentUser) -> Non
     db.commit()
 
 
+@router.post(
+    "/checklists/{checklist_id}/items",
+    response_model=ChecklistItemOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_checklist_item(
+    checklist_id: int,
+    payload: ChecklistItemIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> ChecklistItemOut:
+    checklist, role = _get_checklist(db, checklist_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    errors: list[str] = []
+    text = payload.text.strip()
+    if not text:
+        errors.append("Укажите текст пункта контрольного списка")
+
+    number = payload.number
+    if number is None:
+        number = (
+            db.query(func.max(ChecklistItem.number))
+            .filter(ChecklistItem.checklist_id == checklist.id)
+            .scalar()
+            or 0
+        ) + 1
+    elif isinstance(number, bool) or not isinstance(number, int) or number <= 0:
+        errors.append("Номер пункта должен быть положительным целым числом")
+    else:
+        duplicate = (
+            db.query(ChecklistItem.id)
+            .filter(ChecklistItem.checklist_id == checklist.id, ChecklistItem.number == number)
+            .first()
+        )
+        if duplicate is not None:
+            errors.append(f"Пункт с номером {number} уже существует")
+
+    parameter_codes = {
+        row[0]
+        for row in db.query(Parameter.code)
+        .filter(Parameter.classification_id == checklist.classification_id)
+        .all()
+    }
+    answer = payload.answer.strip() if payload.answer else None
+    parameter_code = payload.parameter_code.strip() if payload.parameter_code else None
+    justification = payload.justification.strip() if payload.justification else None
+    expert = payload.expert.strip() if payload.expert else None
+    if expert and len(expert) > 255:
+        errors.append("Имя эксперта не должно превышать 255 символов")
+    errors.extend(validate_item_answer(answer, parameter_code, justification, parameter_codes))
+    if errors:
+        raise _validation_error(errors)
+
+    item = ChecklistItem(
+        checklist_id=checklist.id,
+        number=number,
+        text=text,
+        answer=answer,
+        parameter_code=parameter_code if answer == "covered" else None,
+        justification=justification if answer == "not_applicable" else None,
+        expert=expert,
+    )
+    db.add(item)
+    db.flush()
+    write_audit(
+        db,
+        entity_type="checklist_item",
+        entity_id=str(item.id),
+        action="create",
+        user_id=user.id,
+        project_id=checklist.project_id,
+        payload={"checklist_id": checklist.id, "number": item.number},
+    )
+    db.commit()
+    db.refresh(item)
+    return ChecklistItemOut.model_validate(item)
+
+
 @router.patch("/checklist-items/{item_id}", response_model=ChecklistItemOut)
 def update_checklist_item(
     item_id: int,
@@ -523,6 +602,33 @@ def update_checklist_item(
     item, checklist, role = _get_item(db, item_id, user)
     ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
     data = payload.model_dump(exclude_unset=True)
+    errors: list[str] = []
+
+    if "number" in data:
+        number = data["number"]
+        if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
+            errors.append("Номер пункта должен быть положительным целым числом")
+        else:
+            duplicate = (
+                db.query(ChecklistItem.id)
+                .filter(
+                    ChecklistItem.checklist_id == checklist.id,
+                    ChecklistItem.number == number,
+                    ChecklistItem.id != item.id,
+                )
+                .first()
+            )
+            if duplicate is not None:
+                errors.append(f"Пункт с номером {number} уже существует")
+            else:
+                item.number = number
+    if "text" in data:
+        text = data["text"].strip() if isinstance(data["text"], str) else ""
+        if not text:
+            errors.append("Укажите текст пункта контрольного списка")
+        else:
+            item.text = text
+
     parameter_codes = {
         row[0]
         for row in db.query(Parameter.code)
@@ -534,7 +640,7 @@ def update_checklist_item(
     if isinstance(answer, str):
         answer = answer.strip() or None
     if answer is not None and answer not in CHECKLIST_ANSWERS:
-        raise _validation_error(["Ответ должен быть covered или not_applicable"])
+        errors.append("Ответ должен быть covered или not_applicable")
 
     parameter_code = (
         data["parameter_code"] if "parameter_code" in data else item.parameter_code
@@ -542,7 +648,7 @@ def update_checklist_item(
     if isinstance(parameter_code, str):
         parameter_code = parameter_code.strip() or None
     if parameter_code is not None and parameter_code not in parameter_codes:
-        raise _validation_error([f"Параметр «{parameter_code}» не найден в классификации"])
+        errors.append(f"Параметр «{parameter_code}» не найден в классификации")
 
     justification = (
         data["justification"] if "justification" in data else item.justification
@@ -550,16 +656,21 @@ def update_checklist_item(
     if isinstance(justification, str):
         justification = justification.strip() or None
 
-    errors = validate_item_answer(answer, parameter_code, justification, parameter_codes)
+    errors.extend(validate_item_answer(answer, parameter_code, justification, parameter_codes))
+    if "expert" in data:
+        expert = data["expert"]
+        expert = expert.strip() if isinstance(expert, str) and expert.strip() else None
+        if expert and len(expert) > 255:
+            errors.append("Имя эксперта не должно превышать 255 символов")
+        else:
+            item.expert = expert
     if errors:
+        db.rollback()
         raise _validation_error(errors)
 
     item.answer = answer
     item.parameter_code = parameter_code if answer == "covered" else None
     item.justification = justification if answer == "not_applicable" else None
-    if "expert" in data:
-        expert = data["expert"]
-        item.expert = expert.strip() if isinstance(expert, str) and expert.strip() else None
     item.updated_at = utcnow()
     write_audit(
         db,
@@ -568,11 +679,32 @@ def update_checklist_item(
         action="update",
         user_id=user.id,
         project_id=checklist.project_id,
-        payload={"answer": item.answer, "parameter_code": item.parameter_code},
+        payload={
+            "fields": sorted(data),
+            "answer": item.answer,
+            "parameter_code": item.parameter_code,
+        },
     )
     db.commit()
     db.refresh(item)
     return ChecklistItemOut.model_validate(item)
+
+
+@router.delete("/checklist-items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_checklist_item(item_id: int, db: DbSession, user: CurrentUser) -> None:
+    item, checklist, role = _get_item(db, item_id, user)
+    ensure_role(role, EDIT_ROLES, EDIT_MESSAGE)
+    write_audit(
+        db,
+        entity_type="checklist_item",
+        entity_id=str(item.id),
+        action="delete",
+        user_id=user.id,
+        project_id=checklist.project_id,
+        payload={"checklist_id": checklist.id, "number": item.number},
+    )
+    db.delete(item)
+    db.commit()
 
 
 @router.get(

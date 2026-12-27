@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CircleDashed, Download, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react'
+import { CheckCircle2, CircleDashed, Download, Loader2, Pencil, Plus, Save, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -17,6 +17,7 @@ import { api, ApiError } from '@/lib/api'
 import { cn, formatDateTime } from '@/lib/utils'
 import type { Checklist, ChecklistAnswer, ChecklistItem, Parameter, Stage1Kappa } from '@/types'
 
+import { ChecklistItemDialog } from './ChecklistItemDialog'
 import { CHECKLIST_ANSWER_LABELS, formatNumber } from './stage1'
 
 interface ChecklistTabProps {
@@ -49,10 +50,18 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
   const queryClient = useQueryClient()
   const [selectedChecklistId, setSelectedChecklistId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Checklist | null>(null)
+  const [itemDialogOpen, setItemDialogOpen] = useState(false)
+  const [editingItem, setEditingItem] = useState<ChecklistItem | null>(null)
+  const [deleteItemTarget, setDeleteItemTarget] = useState<ChecklistItem | null>(null)
   const [title, setTitle] = useState('')
   const [source, setSource] = useState('')
   const [itemsText, setItemsText] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+
+  const openItemDialog = (item: ChecklistItem | null) => {
+    setEditingItem(item)
+    setItemDialogOpen(true)
+  }
 
   const checklistsQuery = useQuery({
     queryKey: ['classification', classificationId, 'checklists'],
@@ -146,6 +155,19 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
     onError: (error) => {
       setDeleteTarget(null)
       toast.error(error instanceof ApiError ? error.message : 'Не удалось удалить контрольный список')
+    },
+  })
+
+  const deleteItemMutation = useMutation({
+    mutationFn: (itemId: number) => api.delete(`/checklist-items/${itemId}`),
+    onSuccess: () => {
+      setDeleteItemTarget(null)
+      toast.success('Пункт контрольного списка удалён')
+      invalidate()
+    },
+    onError: (error) => {
+      setDeleteItemTarget(null)
+      toast.error(error instanceof ApiError ? error.message : 'Не удалось удалить пункт контрольного списка')
     },
   })
 
@@ -314,7 +336,7 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
             <div>
               <CardTitle className="text-base">Ответы по контрольному списку</CardTitle>
               <CardDescription>
-                Выберите список и заполните ответ на каждый пункт. Сохранение ответа пересчитывает
+                Выберите список, измените его пункты и заполните ответы. Каждое изменение пересчитывает
                 показатель κ.
               </CardDescription>
             </div>
@@ -334,6 +356,10 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
                 </Select>
                 {selectedChecklist ? (
                   <>
+                    <Button type="button" size="sm" onClick={() => openItemDialog(null)} disabled={!canEdit}>
+                      <Plus className="h-4 w-4" />
+                      Добавить пункт
+                    </Button>
                     <Button type="button" variant="outline" size="sm" onClick={handleExport}>
                       <Download className="h-4 w-4" />
                       Сохранить JSON
@@ -374,11 +400,11 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
             </p>
           ) : selectedChecklist.items.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              В выбранном списке нет пунктов.
+              В выбранном списке нет пунктов. Нажмите «Добавить пункт», чтобы создать первый.
             </p>
           ) : (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[1100px] text-sm">
+              <table className="w-full min-w-[1250px] text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-3 py-2 font-medium">Контрольный список</th>
@@ -387,7 +413,7 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
                     <th className="px-3 py-2 font-medium">Ответ</th>
                     <th className="px-3 py-2 font-medium">Идентификатор параметра или обоснование</th>
                     <th className="px-3 py-2 font-medium">Эксперт</th>
-                    <th className="px-3 py-2 font-medium">Сохранение</th>
+                    <th className="px-3 py-2 font-medium">Действия</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -399,6 +425,8 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
                       parameters={parameters}
                       canEdit={canEdit}
                       onSaved={invalidate}
+                      onEdit={() => openItemDialog(item)}
+                      onDelete={() => setDeleteItemTarget(item)}
                     />
                   ))}
                 </tbody>
@@ -413,6 +441,37 @@ export function ChecklistTab({ classificationId, kappa, canEdit, onChanged }: Ch
           ) : null}
         </CardContent>
       </Card>
+
+      {selectedChecklist ? (
+        <ChecklistItemDialog
+          open={itemDialogOpen}
+          onOpenChange={(open) => {
+            setItemDialogOpen(open)
+            if (!open) setEditingItem(null)
+          }}
+          checklistId={selectedChecklist.id}
+          initial={editingItem}
+          onSaved={invalidate}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={deleteItemTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteItemTarget(null)
+        }}
+        title="Удалить пункт контрольного списка?"
+        description={
+          deleteItemTarget
+            ? `Пункт ${deleteItemTarget.number} «${deleteItemTarget.text}» и его ответ будут удалены без возможности восстановления.`
+            : undefined
+        }
+        confirmLabel="Удалить"
+        destructive
+        onConfirm={() => {
+          if (deleteItemTarget) deleteItemMutation.mutate(deleteItemTarget.id)
+        }}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -441,6 +500,8 @@ interface ChecklistItemRowProps {
   parameters: Parameter[]
   canEdit: boolean
   onSaved: () => void
+  onEdit: () => void
+  onDelete: () => void
 }
 
 function ChecklistItemRow({
@@ -449,6 +510,8 @@ function ChecklistItemRow({
   parameters,
   canEdit,
   onSaved,
+  onEdit,
+  onDelete,
 }: ChecklistItemRowProps) {
   const [answer, setAnswer] = useState<ChecklistAnswer | ''>(item.answer ?? '')
   const [parameterCode, setParameterCode] = useState(item.parameter_code ?? '')
@@ -561,18 +624,40 @@ function ChecklistItemRow({
           disabled={!canEdit}
         />
       </td>
-      <td className="min-w-[150px] px-3 py-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={handleSave}
-          disabled={!canEdit || saveMutation.isPending}
-          aria-label={`Сохранить пункт ${item.number}`}
-        >
-          {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Сохранить
-        </Button>
+      <td className="min-w-[230px] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleSave}
+            disabled={!canEdit || saveMutation.isPending}
+            aria-label={`Сохранить пункт ${item.number}`}
+          >
+            {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Сохранить
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onEdit}
+            disabled={!canEdit}
+            aria-label={`Изменить пункт ${item.number}`}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onDelete}
+            disabled={!canEdit}
+            aria-label={`Удалить пункт ${item.number}`}
+          >
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        </div>
         {error ? (
           <p className="mt-1 text-xs text-destructive" role="alert">
             {error}

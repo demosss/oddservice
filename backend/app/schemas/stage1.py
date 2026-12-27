@@ -82,6 +82,8 @@ class ChecklistUpdate(BaseModel):
 
 
 class ChecklistItemUpdate(BaseModel):
+    number: int | None = None
+    text: str | None = None
     answer: str | None = None
     parameter_code: str | None = None
     justification: str | None = None

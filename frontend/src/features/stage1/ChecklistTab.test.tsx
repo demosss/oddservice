@@ -138,4 +138,57 @@ describe('ChecklistTab JSON', () => {
     expect(await screen.findByText('Не удалось прочитать JSON. Проверьте содержимое файла.')).toBeInTheDocument()
     expect(apiMocks.post).not.toHaveBeenCalled()
   })
+
+  it('добавляет пункт с автоматическим номером', async () => {
+    const user = userEvent.setup()
+    apiMocks.post.mockResolvedValue({ ...checklist.items[0], id: 71, number: 2 })
+    renderTab()
+
+    await user.click(await screen.findByRole('button', { name: 'Добавить пункт' }))
+    await user.type(await screen.findByLabelText(/Текст пункта/), 'Сильный ветер')
+    await user.click(screen.getByRole('button', { name: 'Создать пункт' }))
+
+    await waitFor(() =>
+      expect(apiMocks.post).toHaveBeenCalledWith('/checklists/7/items', {
+        text: 'Сильный ветер',
+      }),
+    )
+  })
+
+  it('изменяет номер и текст без отправки ответа и привязки', async () => {
+    const user = userEvent.setup()
+    apiMocks.patch.mockResolvedValue({
+      ...checklist.items[0],
+      number: 3,
+      text: 'Изменённый текст',
+    })
+    renderTab()
+
+    await user.click(await screen.findByRole('button', { name: 'Изменить пункт 1' }))
+    const numberInput = await screen.findByLabelText(/Номер пункта/)
+    const textInput = screen.getByLabelText(/Текст пункта/)
+    await user.clear(numberInput)
+    await user.type(numberInput, '3')
+    await user.clear(textInput)
+    await user.type(textInput, 'Изменённый текст')
+    await user.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+
+    await waitFor(() =>
+      expect(apiMocks.patch).toHaveBeenCalledWith('/checklist-items/70', {
+        number: 3,
+        text: 'Изменённый текст',
+      }),
+    )
+  })
+
+  it('удаляет пункт после подтверждения', async () => {
+    const user = userEvent.setup()
+    apiMocks.delete.mockResolvedValue(undefined)
+    renderTab()
+
+    await user.click(await screen.findByRole('button', { name: 'Удалить пункт 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+
+    await waitFor(() => expect(apiMocks.delete).toHaveBeenCalledWith('/checklist-items/70'))
+  })
 })
