@@ -55,6 +55,38 @@ def _short_code(code: str) -> str:
     return code.split(".")[-1]
 
 
+SITUATION_VALUE_TRANSLATIONS = {
+    "none": "no",
+    "нет": "no",
+    "да": "yes",
+    "день": "day",
+    "сумерки": "twilight",
+    "ночь": "night",
+    "маленький": "small",
+    "малый": "small",
+    "средний": "medium",
+    "большой": "large",
+    "туман": "fog",
+    "дымка": "haze",
+    "дождь": "rain",
+    "снег": "snow",
+    "река": "river",
+    "канал": "navigable_canal",
+    "залив": "gulf",
+}
+
+
+def _english_value_code(value: Any) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    text = _clean(str(value)).casefold()
+    translated = SITUATION_VALUE_TRANSLATIONS.get(text, text)
+    ascii_slug = re.sub(r"[^a-z0-9]+", "_", translated).strip("_")
+    if ascii_slug:
+        return ascii_slug
+    return "value_" + hashlib.sha256(text.encode()).hexdigest()[:8]
+
+
 def function_parameters(db: Session, function: Function) -> list[Parameter]:
     codes = [
         row[0]
@@ -486,7 +518,7 @@ def generate_situations(db: Session, function: Function) -> dict[str, int]:
             }
             signature_payload = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
             signature = hashlib.sha256(signature_payload.encode()).hexdigest()
-            code = "_".join(str(item["code"]).lower() for item in combination)
+            code = "_".join(_english_value_code(item["code"]) for item in combination)
             key = (phase_code, signature)
             record = existing.get(key)
             if record is None:
@@ -681,9 +713,9 @@ def dataset_xlsx(db: Session, function: Function) -> bytes:
     workbook = Workbook()
     workbook.remove(workbook.active)
     for sheet_name, field in (
-        ("11_nmin_validation", "n_min"),
+        ("11_nval_validation", "n_min"),
         ("13_ntrain_training", "n_train"),
-        ("15_gmin_validation", "g_min"),
+        ("15_gval_validation", "g_min"),
         ("16_gtrain_training", "g_train"),
     ):
         sheet = workbook.create_sheet(sheet_name)

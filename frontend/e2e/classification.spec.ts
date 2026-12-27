@@ -46,7 +46,7 @@ test.describe('Классификация параметров', () => {
     await expect(page.getByText('v1.0.0').first()).toBeVisible()
     await expect(page.getByText('Опубликована').first()).toBeVisible()
 
-    await page.getByRole('button', { name: /C1\.visibility_m/ }).click()
+    await page.getByRole('button', { name: /^C1\.visibility_m Видимость/ }).click()
     await expect(page).toHaveURL(/\/classification\/parameters\/\d+/)
     await page.getByRole('button', { name: 'Удалить параметр' }).click()
     const deleteDialog = page.getByRole('dialog')

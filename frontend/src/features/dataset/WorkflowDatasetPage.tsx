@@ -8,13 +8,12 @@ import { useProject } from '@/components/layout/ProjectLayout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError, download } from '@/lib/api'
-import type { WorkflowFunction } from '@/features/workflow/types'
+import type { WorkflowFunction, WorkflowPhase } from '@/features/workflow/types'
 
 import { DatasetClassesPanel } from './DatasetClassesPanel'
 import { DatasetMatrix } from './DatasetMatrix'
@@ -42,17 +41,30 @@ export function WorkflowDatasetPage() {
   const [exclusionReason, setExclusionReason] = useState('')
   const [matrixField, setMatrixField] = useState<DatasetMatrixField>('n_min')
 
+  const phasesQuery = useQuery({
+    queryKey: ['project', projectId, 'workflow', 'phases'],
+    queryFn: () => api.get<WorkflowPhase[]>(`/projects/${projectId}/workflow/phases`),
+  })
   const functionsQuery = useQuery({
     queryKey: ['project', projectId, 'workflow', 'functions'],
     queryFn: () => api.get<WorkflowFunction[]>(`/projects/${projectId}/workflow/functions`),
   })
+  const phases = useMemo(() => phasesQuery.data ?? [], [phasesQuery.data])
   const functions = useMemo(() => functionsQuery.data ?? [], [functionsQuery.data])
+  const availableFunctions = useMemo(
+    () => phaseCode ? functions.filter((func) => func.phase_codes.includes(phaseCode)) : functions,
+    [functions, phaseCode],
+  )
   useEffect(() => {
-    if (functionId === null && functions.length > 0) setFunctionId(functions[0].id)
-    if (functionId !== null && functions.length > 0 && !functions.some((item) => item.id === functionId)) {
-      setFunctionId(functions[0].id)
+    if (phases.length > 0 && !phases.some((phase) => phase.code === phaseCode)) {
+      setPhaseCode(phases[0].code)
     }
-  }, [functions, functionId])
+  }, [phases, phaseCode])
+  useEffect(() => {
+    if (functionId !== null && availableFunctions.some((func) => func.id === functionId)) return
+    setFunctionId(availableFunctions[0]?.id ?? null)
+  }, [availableFunctions, functionId])
+
   const base = functionId ? `/projects/${projectId}/workflow/functions/${functionId}/dataset` : ''
   const specQuery = useQuery({
     queryKey: ['project', projectId, 'dataset', functionId, 'spec'],
@@ -60,21 +72,6 @@ export function WorkflowDatasetPage() {
     enabled: functionId !== null,
   })
   const spec = specQuery.data
-  useEffect(() => {
-    if (spec?.phases.length && !spec.phases.some((phase) => phase.code === phaseCode)) {
-      setPhaseCode(spec.phases[0].code)
-    }
-  }, [spec, phaseCode])
-  const taxonomyQuery = useQuery({
-    queryKey: ['project', projectId, 'dataset', functionId, 'taxonomy'],
-    queryFn: () => api.get<{ yaml: string }>(`${base}/taxonomy`),
-    enabled: functionId !== null && tab === 'machine',
-  })
-  const measurementsQuery = useQuery({
-    queryKey: ['project', projectId, 'dataset', functionId, 'measurements'],
-    queryFn: () => api.get<{ yaml: string }>(`${base}/measurements`),
-    enabled: functionId !== null && tab === 'machine',
-  })
   const situationsQuery = useQuery({
     queryKey: ['project', projectId, 'dataset', functionId, 'situations', phaseCode],
     queryFn: () => api.get<DatasetSituation[]>(`${base}/situations${phaseCode ? `?phase_code=${phaseCode}` : ''}`),
@@ -86,6 +83,8 @@ export function WorkflowDatasetPage() {
     enabled: functionId !== null && ['instances', 'scenes', 'final'].includes(tab),
   })
   const requirements = useMemo(() => requirementsQuery.data ?? [], [requirementsQuery.data])
+  const axisParameters = useMemo(() => (spec?.parameters ?? []).filter((parameter) => parameter.use_in_situations), [spec])
+  const boundaryParameters = useMemo(() => (spec?.parameters ?? []).filter((parameter) => !parameter.use_in_situations), [spec])
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['project', projectId, 'dataset', functionId] })
     queryClient.invalidateQueries({ queryKey: ['project', projectId, 'workflow'] })
@@ -156,31 +155,26 @@ export function WorkflowDatasetPage() {
         title="Этап 5. Требования к датасету"
         description="Машиночитаемая ОЭП, ситуации и минимальные объёмы обучающих и валидационных экземпляров и сцен."
       >
-        {canEdit && functionId ? (
-          <Button variant="outline" onClick={() => templateMutation.mutate()} disabled={templateMutation.isPending}>
-            Загрузить RGB-шаблон
-          </Button>
-        ) : null}
+        {canEdit && functionId ? <Button variant="outline" onClick={() => templateMutation.mutate()} disabled={templateMutation.isPending}>Загрузить RGB-шаблон</Button> : null}
       </PageHeader>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-72 space-y-1">
-          <label htmlFor="dataset-function" className="text-sm font-medium">Функция</label>
-          <Select id="dataset-function" value={functionId ?? ''} onChange={(event) => { setFunctionId(Number(event.target.value)); setPhaseCode('') }}>
-            {functions.map((func) => <option key={func.id} value={func.id}>{func.code} — {func.name}</option>)}
-          </Select>
-        </div>
         <div className="min-w-64 space-y-1">
           <label htmlFor="dataset-phase" className="text-sm font-medium">Фаза рейса</label>
-          <Select id="dataset-phase" value={phaseCode} onChange={(event) => setPhaseCode(event.target.value)} disabled={!spec?.phases.length}>
-            {(spec?.phases ?? []).map((phase) => <option key={phase.code} value={phase.code}>{phase.code} — {phase.name}</option>)}
+          <Select id="dataset-phase" value={phaseCode} onChange={(event) => { setPhaseCode(event.target.value); setFunctionId(null) }} disabled={phases.length === 0}>
+            {phases.map((phase) => <option key={phase.code} value={phase.code}>{phase.code} — {phase.name}</option>)}
+          </Select>
+        </div>
+        <div className="min-w-72 space-y-1">
+          <label htmlFor="dataset-function" className="text-sm font-medium">Функция</label>
+          <Select id="dataset-function" value={functionId ?? ''} onChange={(event) => setFunctionId(Number(event.target.value))} disabled={availableFunctions.length === 0}>
+            {availableFunctions.map((func) => <option key={func.id} value={func.id}>{func.code} — {func.name}</option>)}
           </Select>
         </div>
         {canEdit && functionId ? <Button variant="outline" onClick={() => setSettingsOpen(true)} disabled={!spec}><Settings2 className="h-4 w-4" />Настройки</Button> : null}
       </div>
-      {functionsQuery.isLoading || specQuery.isLoading ? <Skeleton className="h-40 w-full" /> : null}
-      {!functionsQuery.isLoading && functions.length === 0 ? (
-        <Alert><AlertTitle>Функции не найдены</AlertTitle><AlertDescription>Сначала добавьте функцию на этапе 3.</AlertDescription></Alert>
-      ) : null}
+      {phasesQuery.isLoading || functionsQuery.isLoading || specQuery.isLoading ? <Skeleton className="h-40 w-full" /> : null}
+      {!functionsQuery.isLoading && functions.length === 0 ? <Alert><AlertTitle>Функции не найдены</AlertTitle><AlertDescription>Сначала добавьте функцию на этапе 3.</AlertDescription></Alert> : null}
+      {functions.length > 0 && availableFunctions.length === 0 ? <Alert><AlertTitle>Для фазы нет функций</AlertTitle><AlertDescription>Выберите другую фазу или привяжите функцию к ней на этапе 3.</AlertDescription></Alert> : null}
       {specQuery.isError ? <Alert variant="destructive"><AlertDescription>Не удалось загрузить требования к датасету.</AlertDescription></Alert> : null}
       {spec ? (
         <div className="grid gap-3 sm:grid-cols-4">
@@ -191,46 +185,32 @@ export function WorkflowDatasetPage() {
         </div>
       ) : null}
       <div role="tablist" aria-label="Разделы требований к датасету" className="flex flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
-        {([
-          ['machine', 'Классификация и измерения'],
-          ['situations', 'Ситуации'],
-          ['instances', 'Экземпляры'],
-          ['scenes', 'Сцены'],
-          ['final', 'Итоговые таблицы'],
-        ] as [TabKey, string][]).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-md px-3 py-2 text-sm ${tab === key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}>
-            {label}
-          </button>
+        {([['machine', 'Классификация и измерения'], ['situations', 'Ситуации'], ['instances', 'Экземпляры'], ['scenes', 'Сцены'], ['final', 'Итоговые таблицы']] as [TabKey, string][]).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-md px-3 py-2 text-sm ${tab === key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}>{label}</button>
         ))}
       </div>
 
       {spec && tab === 'machine' ? (
         <div className="space-y-6">
           <section className="space-y-3">
-            <h2 className="font-medium">Параметры функции</h2>
+            <h2 className="font-medium">Параметры — оси ситуаций</h2>
             <div className="flex flex-wrap gap-2">
-              {spec.parameters.map((parameter) => (
-                <Badge key={parameter.code} variant={parameter.use_in_situations ? 'default' : 'outline'} title={parameter.name}>
-                  {parameter.code} · {parameter.use_in_situations ? 'ось ситуаций' : 'граница / контекст'} · {parameter.dataset_granularity}
-                </Badge>
-              ))}
+              {axisParameters.map((parameter) => <Badge key={parameter.code} variant="default" title={parameter.name}>{parameter.code} · {parameter.dataset_granularity}</Badge>)}
+              {axisParameters.length === 0 ? <p className="text-sm text-muted-foreground">Оси ситуаций не выбраны.</p> : null}
             </div>
           </section>
-          <div className="grid gap-4 xl:grid-cols-2">
-            {([
-              ['Листинг 1. Машиночитаемая классификация ОЭП', taxonomyQuery.data?.yaml, 'taxonomy.yaml'],
-              ['Листинг 2. Машиночитаемое описание измерений', measurementsQuery.data?.yaml, 'measurements.yaml'],
-            ] as const).map(([title, yaml, filename]) => (
-              <Card key={title}>
-                <CardHeader>
-                  <CardTitle className="text-base">{title}</CardTitle>
-                  <Button variant="outline" size="sm" onClick={() => download(`${base}/${filename}`, `function_${functionId}_${filename}`)}><Download className="h-4 w-4" />Скачать YAML</Button>
-                </CardHeader>
-                <CardContent><pre className="max-h-[500px] overflow-auto rounded-md bg-muted p-4 text-xs">{yaml ?? 'Загрузка…'}</pre></CardContent>
-              </Card>
-            ))}
-          </div>
+          <section className="space-y-3">
+            <h2 className="font-medium">Параметры — граничные значения</h2>
+            <div className="flex flex-wrap gap-2">
+              {boundaryParameters.map((parameter) => <Badge key={parameter.code} variant="outline" title={parameter.name}>{parameter.code} · {parameter.dataset_granularity}</Badge>)}
+              {boundaryParameters.length === 0 ? <p className="text-sm text-muted-foreground">Граничные параметры не выбраны.</p> : null}
+            </div>
+          </section>
           <DatasetClassesPanel projectId={projectId} spec={spec} canEdit={canEdit} />
+          <div className="flex flex-wrap gap-4 border-t pt-4">
+            <Button variant="link" className="h-auto px-0" onClick={() => download(`${base}/taxonomy.yaml`, `function_${functionId}_taxonomy.yaml`)}><Download className="h-4 w-4" />Скачать листинг 1. Классификация ОЭП (YAML)</Button>
+            <Button variant="link" className="h-auto px-0" onClick={() => download(`${base}/measurements.yaml`, `function_${functionId}_measurements.yaml`)}><Download className="h-4 w-4" />Скачать листинг 2. Измерения параметров (YAML)</Button>
+          </div>
         </div>
       ) : null}
 
@@ -245,9 +225,9 @@ export function WorkflowDatasetPage() {
               <thead className="bg-muted text-left"><tr><th className="px-3 py-2">Код</th><th className="px-3 py-2">Значения осей</th><th className="px-3 py-2">Статус</th><th className="px-3 py-2">Действие</th></tr></thead>
               <tbody>
                 {activeSituations.map((situation) => (
-                  <tr key={situation.id} className="border-t">
+                  <tr key={situation.id} className="border-t align-top">
                     <td className="px-3 py-2 font-mono text-xs">{situation.code}</td>
-                    <td className="px-3 py-2 text-xs">{Object.entries(situation.values).map(([key, value]) => `${key}=${value}`).join('; ')}</td>
+                    <td className="px-3 py-2 text-xs"><div className="space-y-1">{Object.entries(situation.values).map(([key, value]) => <div key={key}>{key}={String(value)}</div>)}</div></td>
                     <td className="px-3 py-2"><Badge variant={situation.is_excluded ? 'destructive' : 'secondary'}>{situation.is_excluded ? 'Исключена' : 'Включена'}</Badge>{situation.exclusion_reason ? <p className="mt-1 text-xs">{situation.exclusion_reason}</p> : null}</td>
                     <td className="px-3 py-2">{canEdit ? <Button variant="outline" size="sm" onClick={() => { setExcluding(situation); setExclusionReason(situation.exclusion_reason) }}>{situation.is_excluded ? 'Восстановить' : 'Исключить'}</Button> : null}</td>
                   </tr>
@@ -270,9 +250,7 @@ export function WorkflowDatasetPage() {
           {tab === 'final' ? (
             <>
               <div className="flex flex-wrap items-end gap-2 rounded-lg border p-4">
-                <Select aria-label="Итоговая матрица" value={matrixField} onChange={(event) => setMatrixField(event.target.value as DatasetMatrixField)}>
-                  {Object.entries(DATASET_MATRIX_LABELS).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-                </Select>
+                <Select aria-label="Итоговая матрица" value={matrixField} onChange={(event) => setMatrixField(event.target.value as DatasetMatrixField)}>{Object.entries(DATASET_MATRIX_LABELS).map(([field, label]) => <option key={field} value={field}>{label}</option>)}</Select>
                 <Button variant="outline" onClick={() => download(`${base}/export/xlsx`, `function_${functionId}_dataset.xlsx`)}><Download className="h-4 w-4" />XLSX, 4 листа</Button>
                 <Button variant="outline" onClick={() => download(`${base}/export/csv?field=${matrixField}&phase_code=${phaseCode}`, `function_${functionId}_${matrixField}.csv`)}><Download className="h-4 w-4" />CSV</Button>
                 <Button variant="outline" onClick={exportJson}><FileJson className="h-4 w-4" />JSON</Button>
@@ -289,7 +267,7 @@ export function WorkflowDatasetPage() {
           <DialogHeader><DialogTitle>{excluding?.is_excluded ? 'Восстановить ситуацию?' : 'Исключить ситуацию?'}</DialogTitle></DialogHeader>
           <p className="font-mono text-sm">{excluding?.code}</p>
           {!excluding?.is_excluded ? <Textarea aria-label="Обоснование исключения" placeholder="Обязательное обоснование" value={exclusionReason} onChange={(event) => setExclusionReason(event.target.value)} /> : null}
-          <DialogFooter><Button variant="outline" onClick={() => setExcluding(null)}>Отмена</Button><Button disabled={!excluding || (!excluding.is_excluded && !exclusionReason.trim())} onClick={() => excluding && excludeMutation.mutate({ situation: excluding, excluded: !excluding.is_excluded })}>Подтвердить</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setExcluding(null)}>Отмена</Button><Button disabled={!excluding || (!excluding.is_excluded && !exclusionReason.trim())} onClick={() => { if (excluding) excludeMutation.mutate({ situation: excluding, excluded: !excluding.is_excluded }) }}>Подтвердить</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

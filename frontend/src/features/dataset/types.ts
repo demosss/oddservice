@@ -81,9 +81,9 @@ export interface DatasetRequirement {
 export type DatasetMatrixField = 'n_min' | 'n_train' | 'g_min' | 'g_train'
 
 export const DATASET_MATRIX_LABELS: Record<DatasetMatrixField, string> = {
-  n_min: 'Валидационные экземпляры nmin',
+  n_min: 'Валидационные экземпляры nval',
   n_train: 'Обучающие экземпляры ntrain',
-  g_min: 'Валидационные сцены gmin',
+  g_min: 'Валидационные сцены gval',
   g_train: 'Обучающие сцены gtrain',
 }
 
